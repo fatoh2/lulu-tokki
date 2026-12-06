@@ -1,175 +1,348 @@
-import { useState, useEffect } from 'react';
-import { useNavigate, Link } from 'react-router-dom';
+import { useState, useEffect, useRef, useMemo } from 'react';
+import { Link } from 'react-router-dom';
+import { Flame, ShoppingBag, Eye, ChevronLeft, ChevronRight, BadgeCheck, Truck, Banknote, RotateCcw, Receipt } from 'lucide-react';
 import { useProducts } from '../context/ProductsContext';
 import { useLanguage } from '../context/LanguageContext';
+import { useCart } from '../context/CartContext';
 import ProductCard from '../components/ProductCard';
-import Logo from '../components/Logo';
 import CategoryIcon from '../components/CategoryIcon';
+import Logo from '../components/Logo';
+import { setCartDrawer, openQuickView } from '../components/uiStore';
+import { productName } from '../utils/productName';
+import { CATEGORIES, categoryLabel, formatPrice } from '../utils/categories';
 
-function useIsMobile() {
-  const [isMobile, setIsMobile] = useState(() => window.innerWidth < 900);
-  useEffect(() => {
-    const h = () => setIsMobile(window.innerWidth < 900);
-    window.addEventListener('resize', h);
-    return () => window.removeEventListener('resize', h);
-  }, []);
-  return isMobile;
+const FILLS = ['fill--rose', '', 'fill--gold', 'fill--ink', '', 'fill--gold', 'fill--rose'];
+
+function Thumb({ p, className }) {
+  return (
+    <span className={className}>
+      {p.imageUrl ? <img src={p.imageUrl} alt="" loading="lazy" /> : <span aria-hidden="true">{p.emoji}</span>}
+    </span>
+  );
 }
 
-const HERO_BG = 'https://images.unsplash.com/photo-1744870132190-5c02d3f8d9f9?w=1600&q=80&auto=format&fit=crop';
-
-const CATEGORIES = [
-  { key: 'رامن', icon: 'ramen', tKey: 'catRamen' },
-  { key: 'رقائق', icon: 'chips', tKey: 'catChips' },
-  { key: 'حلوى', icon: 'candy', tKey: 'catCandy' },
-  { key: 'مشروبات', icon: 'drinks', tKey: 'catDrinks' },
-  { key: 'بسكويت', icon: 'biscuits', tKey: 'catBiscuits' },
-  { key: 'كاندي', icon: 'kandy', tKey: 'catKandy' },
-  { key: 'مجّات', icon: 'mugs', tKey: 'catMugs' },
-];
-
-const FEATURES = [
-  { icon: '✦', number: '01', t1: 'feat2Title', t2: 'feat2Desc' },
-  { icon: '↗', number: '02', t1: 'feat3Title', t2: 'feat3Desc' },
-  { icon: '◇', number: '03', t1: 'feat4Title', t2: 'feat4Desc' },
-];
-
-export default function Home() {
-  const navigate = useNavigate();
-  const { products } = useProducts();
-  const { t } = useLanguage();
-  const isMobile = useIsMobile();
-
-  const mostBought = [...products].sort((a, b) => b.reviews - a.reviews).slice(0, 8);
-  const catCount = (key) => products.filter(p => p.category === key).length;
+/* ── The Counter: the featured snack's buy box is the hero's picture ── */
+function Hero({ picks, loading, heroRef }) {
+  const { t, tr, lang } = useLanguage();
+  const { addItem } = useCart();
+  const [sel, setSel] = useState(0);
+  const p = picks[sel] || picks[0];
+  const outOfStock = p && (!p.inStock || p.stock === 0);
 
   return (
-    <div>
-      {/* ── Hero ── */}
-      <div style={{
-        backgroundImage: `linear-gradient(125deg, rgba(83,46,55,0.93) 0%, rgba(142,72,94,0.89) 48%, rgba(190,151,76,0.78) 100%), url(${HERO_BG})`,
-        backgroundSize: 'cover',
-        backgroundPosition: 'center',
-        minHeight: 480,
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        textAlign: 'center',
-        padding: isMobile ? '32px 20px 38px' : '40px 20px 46px',
-        position: 'relative',
-        overflow: 'hidden',
-      }}>
-        <div style={{ position: 'relative', zIndex: 1, maxWidth: 720 }}>
-          <div className="home-hero-logo">
-            <Logo size={isMobile ? 270 : 330} natural />
+    <section className="hero is-entering" ref={heroRef} aria-labelledby="hero-title">
+      <div className="container hero__grid">
+        <div className="hero__copy">
+          <h1 id="hero-title" style={{ '--i': 0 }}>{t('heroTitle')}</h1>
+          <p className="lead" style={{ '--i': 1 }}>{t('heroSubtitle')}</p>
+          <div className="buybox__row" style={{ '--i': 2 }}>
+            <Link to="/store" className="btn btn--primary">{t('heroShopNow')}</Link>
+            <a href="#categories" className="textlink">{t('categoriesTitle')}</a>
           </div>
-          <h1 style={{ color: 'white', fontSize: isMobile ? 28 : 38, fontWeight: 900, margin: '0 0 18px', lineHeight: 1.25 }}>
-            {t('heroTitle')}
-          </h1>
-          <p style={{ color: 'rgba(255,255,255,0.9)', fontSize: 17, lineHeight: 1.75, marginBottom: 40, maxWidth: 560, marginInline: 'auto' }}>
-            {t('heroSubtitle')}
-          </p>
-          <div style={{ display: 'flex', gap: 14, justifyContent: 'center', flexWrap: 'wrap' }}>
-            <button
-              onClick={() => navigate('/store')}
-              style={{ padding: '14px 38px', borderRadius: 14, background: 'var(--brand-ivory)', color: 'var(--brand-dark)', fontFamily: 'Cairo, sans-serif', fontWeight: 800, fontSize: 16, cursor: 'pointer', border: '1px solid rgba(255,255,255,0.45)', boxShadow: '0 8px 28px rgba(31,20,18,0.22)', transition: 'transform 0.15s, box-shadow 0.15s' }}
-              onMouseEnter={e => { e.currentTarget.style.transform = 'translateY(-2px)'; e.currentTarget.style.boxShadow = '0 8px 28px rgba(0,0,0,0.28)'; }}
-              onMouseLeave={e => { e.currentTarget.style.transform = 'translateY(0)'; e.currentTarget.style.boxShadow = '0 4px 20px rgba(0,0,0,0.2)'; }}
-            >
-              {t('heroShopNow')} ←
-            </button>
-            <button
-              onClick={() => navigate('/store')}
-              style={{ padding: '14px 38px', borderRadius: 14, background: 'transparent', color: 'white', fontFamily: 'Cairo, sans-serif', fontWeight: 700, fontSize: 16, cursor: 'pointer', border: '2px solid rgba(255,255,255,0.6)', transition: 'background 0.2s, border-color 0.2s' }}
-              onMouseEnter={e => { e.currentTarget.style.background = 'rgba(255,255,255,0.12)'; e.currentTarget.style.borderColor = 'white'; }}
-              onMouseLeave={e => { e.currentTarget.style.background = 'transparent'; e.currentTarget.style.borderColor = 'rgba(255,255,255,0.6)'; }}
-            >
-              {t('heroBrowse')}
-            </button>
-          </div>
-
-          {/* Stats */}
-          <div style={{ display: 'flex', gap: 36, justifyContent: 'center', marginTop: 38, flexWrap: 'wrap', borderTop: '1px solid rgba(255,255,255,0.2)', paddingTop: 26 }}>
-            {[
-              { num: `${products.length}+`, label: t('heroStatProducts') },
-              { num: String(CATEGORIES.length), label: t('heroStatCategories') },
-              { num: '100%', label: t('heroStatAuthentic') },
-              { num: '⚡', label: t('heroStatDelivery') },
-            ].map(stat => (
-              <div key={stat.label} style={{ textAlign: 'center' }}>
-                <div style={{ fontSize: 26, fontWeight: 900, color: 'white', lineHeight: 1 }}>{stat.num}</div>
-                <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.75)', marginTop: 4 }}>{stat.label}</div>
+          {picks.length > 1 && (
+            <div className="hero__picks" style={{ '--i': 3 }}>
+              <span id="picks-label">{tr('اختياراتنا', 'Our picks', 'הבחירות שלנו')}</span>
+              <div className="chips" role="group" aria-labelledby="picks-label">
+                {picks.map((x, i) => (
+                  <button key={x.id} type="button" className="pick" aria-pressed={i === sel} onClick={() => setSel(i)}>
+                    {x.imageUrl ? <img src={x.imageUrl} alt="" /> : <span className="pick__emoji" aria-hidden="true">{x.emoji}</span>}
+                    <span className="pick__text"><span className="pick__name">{productName(x, lang)}</span><span className="pick__meta">{x.heat > 0 ? t('heatLabels')[x.heat] : (x.brand || categoryLabel(x.category, t))}</span></span>
+                  </button>
+                ))}
               </div>
-            ))}
+            </div>
+          )}
+        </div>
+
+        {loading || !p ? (
+          <div className="diecut buybox buybox__skeleton" aria-hidden="true" />
+        ) : (
+          <div className="diecut buybox" style={{ '--i': 2 }} aria-live="polite">
+            <span className="crest" aria-hidden="true"><Logo size={88} /></span>
+            <div className="buybox__photo">
+              {p.isFeatured && <span className="tag">{t('badgeFeatured')}</span>}
+              <div className="diecut diecut--photo">
+                <figure className={`photo${p.imageUrl ? '' : ' photo--emoji'}`}>
+                  {p.imageUrl ? <img src={p.imageUrl} alt={productName(p, lang)} fetchPriority="high" /> : <span aria-hidden="true">{p.emoji}</span>}
+                </figure>
+              </div>
+            </div>
+            <div className="buybox__info">
+              <div className="pcard__meta">
+                <span>{categoryLabel(p.category, t)}</span>
+                {p.brand && <span>{p.brand}</span>}
+                {p.heat > 0 && <span className="heat"><Flame size={14} aria-hidden="true" />{t('heatLabels')[p.heat]}</span>}
+              </div>
+              <h2 className="buybox__name"><Link to={`/product/${p.id}`}>{productName(p, lang)}</Link></h2>
+              <span className="price buybox__price">{formatPrice(p.price)}<small>{t('currency')}</small></span>
+              <div className="buybox__row">
+                <button type="button" className="btn btn--primary" disabled={outOfStock} onClick={() => { addItem(p); setCartDrawer(true); }}>
+                  <ShoppingBag size={18} aria-hidden="true" />{outOfStock ? t('outOfStock') : t('addToCart')}
+                </button>
+                <button type="button" className="icon-btn icon-btn--raised" onClick={() => openQuickView(p)} aria-label={tr('نظرة سريعة', 'Quick view', 'הצצה מהירה')}>
+                  <Eye size={20} aria-hidden="true" />
+                </button>
+              </div>
+            </div>
           </div>
+        )}
+      </div>
+    </section>
+  );
+}
+
+/* ── The heat ladder: one pinned chapter, the meter follows the rung in view ── */
+function HeatLadder({ products }) {
+  const { t, tr, lang } = useLanguage();
+  const heatLabels = t('heatLabels');
+  const levels = useMemo(() => [1, 2, 3, 4, 5]
+    .map(level => ({ level, items: products.filter(p => p.heat === level) }))
+    .filter(l => l.items.length > 0), [products]);
+  const [active, setActive] = useState(levels[0]?.level ?? 1);
+  const stepsRef = useRef(null);
+
+  useEffect(() => {
+    const root = stepsRef.current;
+    if (!root) return;
+    // the rung whose top has passed the middle of the screen is the active level
+    let frame = 0;
+    const pick = () => {
+      frame = 0;
+      const line = window.innerHeight * 0.55;
+      let current = null;
+      root.querySelectorAll('[data-level]').forEach(el => {
+        if (el.getBoundingClientRect().top < line) current = Number(el.dataset.level);
+      });
+      if (current == null) current = levels[0]?.level ?? 1;
+      setActive(current);
+    };
+    const onScroll = () => { if (!frame) frame = requestAnimationFrame(pick); };
+    pick();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    window.addEventListener('resize', onScroll);
+    return () => {
+      window.removeEventListener('scroll', onScroll);
+      window.removeEventListener('resize', onScroll);
+      cancelAnimationFrame(frame);
+    };
+  }, [levels]);
+
+  if (levels.length < 2) return null;
+
+  return (
+    <section className="section ladder" aria-labelledby="ladder-title">
+      <div className="container">
+        <div className="section-head">
+          <h2 id="ladder-title">{tr('سلّم الحرارة', 'The heat ladder', 'סולם החריפות')}</h2>
+          <p className="lead">{tr('من خفيف إلى ناري. اختر قدر ما تتحمل.', 'From mild to fire. Pick how much you can take.', 'מעדין ועד לוהט. בחרו כמה אתם מסוגלים.')}</p>
+        </div>
+        <div className="ladder__grid">
+          <div className="ladder__pin">
+            <div className="fill fill--rose ladder__meter" aria-hidden="true">
+              <span className="ladder__level">{active}<small>/5</small></span>
+              <span className="ladder__label">{heatLabels[active]}</span>
+              <span className="ladder__flames">
+                {[1, 2, 3, 4, 5].map(n => <Flame key={n} className={n <= active ? 'is-on' : ''} />)}
+              </span>
+            </div>
+          </div>
+          <ol className="ladder__steps" ref={stepsRef}>
+            {levels.map(({ level, items }) => (
+              <li key={level} className="ladder__step" data-level={level}>
+                <div className="ladder__head"><h3>{heatLabels[level]}</h3><span className="price">{level}/5</span></div>
+                <ul className="mini-list">
+                  {items.slice(0, 4).map(p => (
+                    <li key={p.id}>
+                      <Link to={`/product/${p.id}`} className="mini">
+                        <Thumb p={p} className="mini__thumb" />
+                        <span>
+                          <span className="mini__name line-clamp-2">{productName(p, lang)}</span>
+                          <span className="price">{formatPrice(p.price)}<small>{t('currency')}</small></span>
+                        </span>
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </li>
+            ))}
+          </ol>
         </div>
       </div>
+    </section>
+  );
+}
 
-      {/* ── Features ── */}
-      <section className="home-services">
-        <div className="home-services__grid">
-          {FEATURES.map(f => (
-            <article key={f.t1} className="home-service-card">
-              <div className="home-service-card__topline">
-                <span className="home-service-card__icon" aria-hidden="true">{f.icon}</span>
-                <span className="home-service-card__number">{f.number}</span>
-              </div>
-              <h2 className="home-service-card__title">{t(f.t1)}</h2>
-              <p className="home-service-card__description">{t(f.t2)}</p>
-              <span className="home-service-card__rule" aria-hidden="true" />
-            </article>
-          ))}
-        </div>
-      </section>
-
-      {/* ── Best Sellers ── */}
-      <div style={{ maxWidth: 1200, margin: '0 auto', padding: '64px 20px' }}>
-        <div style={{ textAlign: 'center', marginBottom: 40 }}>
-          <div style={{ fontSize: 13, color: 'var(--brand)', fontWeight: 700, letterSpacing: 1, marginBottom: 8, textTransform: 'uppercase' }}>
-            🔥 {t('mostBoughtSubtitle')}
-          </div>
-          <h2 style={{ fontWeight: 900, fontSize: 30, color: 'var(--text)', margin: 0 }}>
-            {t('mostBoughtTitle')}
-          </h2>
-        </div>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(230px, 1fr))', gap: 20 }}>
-          {mostBought.map(p => <ProductCard key={p.id} product={p} />)}
-        </div>
-        <div style={{ textAlign: 'center', marginTop: 40 }}>
-          <button
-            onClick={() => navigate('/store')}
-            style={{ padding: '13px 44px', borderRadius: 12, background: 'var(--brand)', color: 'white', border: 'none', fontFamily: 'Cairo, sans-serif', fontWeight: 800, fontSize: 15, cursor: 'pointer', transition: 'background 0.2s' }}
-            onMouseEnter={e => e.currentTarget.style.background = 'var(--brand-dark)'}
-            onMouseLeave={e => e.currentTarget.style.background = 'var(--brand)'}
-          >
-            {t('viewAllProducts')} →
+/* ── New arrivals on a rail ── */
+function Rail({ items }) {
+  const { tr, isRTL } = useLanguage();
+  const ref = useRef(null);
+  const step = dir => {
+    const el = ref.current;
+    if (!el) return;
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    el.scrollBy({ left: dir * (isRTL ? -1 : 1) * el.clientWidth * 0.8, behavior: reduce ? 'auto' : 'smooth' });
+  };
+  return (
+    <section className="section section--tight" aria-labelledby="rail-title">
+      <div className="container section-head">
+        <h2 id="rail-title">{tr('وصل حديثاً', 'Just in', 'הגיעו עכשיו')}</h2>
+        <div className="rail-nav">
+          <button type="button" className="icon-btn icon-btn--raised" onClick={() => step(-1)} aria-label={tr('السابق', 'Previous', 'הקודם')}>
+            <ChevronLeft size={22} aria-hidden="true" />
+          </button>
+          <button type="button" className="icon-btn icon-btn--raised" onClick={() => step(1)} aria-label={tr('التالي', 'Next', 'הבא')}>
+            <ChevronRight size={22} aria-hidden="true" />
           </button>
         </div>
       </div>
+      <div className="rail-wrap container">
+        <ul className="rail" ref={ref} tabIndex={0} aria-label={tr('وصل حديثاً', 'Just in', 'הגיעו עכשיו')}>
+          {items.map((p, i) => <li key={p.id}><ProductCard product={p} index={i} /></li>)}
+        </ul>
+      </div>
+    </section>
+  );
+}
 
-      {/* ── Categories ── */}
-      <div style={{ background: 'var(--muted-bg)', padding: '64px 20px' }}>
-        <div style={{ maxWidth: 1100, margin: '0 auto' }}>
-          <h2 style={{ textAlign: 'center', fontWeight: 900, fontSize: 28, color: 'var(--text)', marginTop: 0, marginBottom: 40 }}>
-            {t('categoriesTitle')}
-          </h2>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(160px, 1fr))', gap: 16 }}>
-            {CATEGORIES.map(cat => (
-              <Link
-                key={cat.key}
-                to={`/category/${encodeURIComponent(cat.key)}`}
-                style={{ background: 'var(--card)', border: '2px solid var(--card-border)', borderRadius: 20, padding: '28px 12px', textAlign: 'center', fontFamily: 'Cairo, sans-serif', textDecoration: 'none', display: 'block' }}
-                onMouseEnter={e => { e.currentTarget.style.borderColor = 'var(--brand)'; e.currentTarget.style.transform = 'translateY(-4px)'; e.currentTarget.style.boxShadow = '0 8px 24px rgba(232,138,166,0.12)'; }}
-                onMouseLeave={e => { e.currentTarget.style.borderColor = 'var(--card-border)'; e.currentTarget.style.transform = 'translateY(0)'; e.currentTarget.style.boxShadow = 'none'; }}
-              >
-                <div className="category-icon-frame"><CategoryIcon type={cat.icon} size={46} /></div>
-                <div style={{ fontWeight: 800, fontSize: 15, color: 'var(--text)', marginBottom: 4 }}>{t(cat.tKey)}</div>
-                <div style={{ fontSize: 12, color: 'var(--muted)' }}>{catCount(cat.key)} {t('catItems')}</div>
-              </Link>
-            ))}
-          </div>
+/* ── The sticky buy bar: the cart once it has something, the featured snack until then ── */
+function BuyBar({ shown, featured }) {
+  const { t, lang } = useLanguage();
+  const { totalItems, totalPrice, addItem } = useCart();
+  const hasCart = totalItems > 0;
+  if (!hasCart && !featured) return null;
+  return (
+    <div className={`buybar${shown ? ' is-shown' : ''}`} aria-hidden={!shown} inert={!shown}>
+      <div className="container">
+        <div className="buybar__info">
+          {hasCart ? (
+            <>
+              <ShoppingBag size={22} aria-hidden="true" />
+              <span className="buybar__name">{t('cartTitle')}: {totalItems}</span>
+              <span className="price">{formatPrice(totalPrice)}<small>{t('currency')}</small></span>
+            </>
+          ) : (
+            <>
+              <span className="buybar__name">{productName(featured, lang)}</span>
+              <span className="price">{formatPrice(featured.price)}<small>{t('currency')}</small></span>
+            </>
+          )}
+        </div>
+        <div className="buybar__actions">
+          {hasCart ? (
+            <>
+              <button type="button" className="btn btn--sm btn--ghost-sm" onClick={() => setCartDrawer(true)}>{t('viewCartBtn')}</button>
+              <Link to="/checkout" className="btn btn--primary btn--sm">{t('checkoutBtn')}</Link>
+            </>
+          ) : (
+            <button type="button" className="btn btn--primary btn--sm" onClick={() => { addItem(featured); setCartDrawer(true); }}>
+              <ShoppingBag size={16} aria-hidden="true" />{t('addToCart')}
+            </button>
+          )}
         </div>
       </div>
     </div>
+  );
+}
+
+export default function Home() {
+  const { products, loading } = useProducts();
+  const { t, tr } = useLanguage();
+  const heroRef = useRef(null);
+  const [pastHero, setPastHero] = useState(false);
+
+  useEffect(() => {
+    const el = heroRef.current;
+    if (!el || typeof IntersectionObserver === 'undefined') return;
+    const io = new IntersectionObserver(([e]) => setPastHero(!e.isIntersecting), { threshold: 0 });
+    io.observe(el);
+    return () => io.disconnect();
+  }, []);
+
+  const inStock = p => p.inStock && p.stock !== 0;
+  const picks = useMemo(() => {
+    const featured = products.filter(p => p.isFeatured && p.imageUrl && inStock(p));
+    const pool = featured.length ? featured : products.filter(p => p.imageUrl && inStock(p));
+    return pool.slice(0, 4);
+  }, [products]);
+  const mostBought = useMemo(() => [...products].sort((a, b) => b.reviews - a.reviews).slice(0, 8), [products]);
+  const newOnes = useMemo(() => products.filter(p => p.isNew), [products]);
+  const cats = useMemo(() => CATEGORIES
+    .map(c => {
+      const inCat = products.filter(p => p.category === c.key);
+      return { ...c, count: inCat.length, shots: inCat.filter(p => p.imageUrl).slice(0, 3) };
+    })
+    .filter(c => c.count > 0)
+    .sort((a, b) => b.count - a.count), [products]);
+
+  return (
+    <>
+      <Hero picks={picks} loading={loading} heroRef={heroRef} />
+
+      {cats.length > 0 && (
+        <section className="section section--tight" id="categories" aria-labelledby="cats-title">
+          <div className="container">
+            <div className="section-head">
+              <h2 id="cats-title">{t('categoriesTitle')}</h2>
+            </div>
+            <div className="bento">
+              {cats.map((c, i) => (
+                <Link key={c.key} to={`/category/${encodeURIComponent(c.key)}`} className={`fill ${FILLS[i % FILLS.length]}`}>
+                  <span className="fill__badge"><CategoryIcon type={c.icon} size={28} /></span>
+                  <span className="fill__text">
+                    {i === 0 && <span className="fill__figure" aria-hidden="true">{c.count}</span>}
+                    <span className="fill__name">{t(c.tKey)}</span>
+                    <span className="fill__count">{c.count} {t('catItems')}</span>
+                  </span>
+                  {c.shots.length > 0 && (
+                    <span className="fill__stack" aria-hidden="true">
+                      {c.shots.slice(0, i === 0 ? 3 : 2).map((p, j) => (
+                        <span key={p.id} className="fill__sticker" style={{ '--j': j }}>
+                          <img src={p.imageUrl} alt="" loading="lazy" decoding="async" />
+                        </span>
+                      ))}
+                    </span>
+                  )}
+                </Link>
+              ))}
+            </div>
+          </div>
+        </section>
+      )}
+
+      {mostBought.length > 0 && (
+        <section className="section" aria-labelledby="best-title">
+          <div className="container">
+            <div className="section-head">
+              <h2 id="best-title">{t('mostBoughtTitle')}</h2>
+              <p className="lead">
+                {t('mostBoughtSubtitle')}. <Link to="/store" className="textlink">{t('viewAllProducts')}</Link>
+              </p>
+            </div>
+            <div className="grid-products">
+              {mostBought.map((p, i) => <ProductCard key={p.id} product={p} index={i} />)}
+            </div>
+          </div>
+        </section>
+      )}
+
+      <HeatLadder products={products} />
+
+      {newOnes.length >= 5 && <Rail items={newOnes.slice(0, 12)} />}
+
+      <section className="section" aria-labelledby="facts-title">
+        <div className="container facts">
+          <h2 id="facts-title">{tr('قبل أن تطلب', 'Before you order', 'לפני שמזמינים')}</h2>
+          <dl>
+            <div className="facts__row"><dt><BadgeCheck size={28} aria-hidden="true" />{t('feat2Title')}</dt><dd>{t('feat2Desc')}</dd></div>
+            <div className="facts__row"><dt><Truck size={28} aria-hidden="true" />{t('feat3Title')}</dt><dd>{t('feat3Desc')}</dd></div>
+            <div className="facts__row"><dt><Banknote size={28} aria-hidden="true" />{t('feat4Title')}</dt><dd>{t('feat4Desc')}</dd></div>
+            <div className="facts__row"><dt><RotateCcw size={28} aria-hidden="true" />{tr('الإرجاع', 'Returns', 'החזרות')}</dt><dd><Link to="/returns" className="textlink">{tr('سياسة الإرجاع', 'Return Policy', 'מדיניות החזרות')}</Link></dd></div>
+            <div className="facts__row"><dt><Receipt size={28} aria-hidden="true" />{tr('الأسعار', 'Prices', 'מחירים')}</dt><dd>{tr('جميع الأسعار تشمل ضريبة القيمة المضافة', 'All prices include VAT', 'כל המחירים כוללים מע״מ')}</dd></div>
+          </dl>
+        </div>
+      </section>
+
+      <BuyBar shown={pastHero} featured={picks[0]} />
+    </>
   );
 }

@@ -1,22 +1,47 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import { Eye, EyeOff, CircleAlert } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
 import Logo from '../components/Logo';
+import '../styles/account.css';
 
-function Field({ label, error, children }) {
+function Field({ id, label, error, children }) {
   return (
-    <div>
-      <label style={{ display: 'block', fontWeight: 700, fontSize: 14, color: '#374151', marginBottom: 6 }}>{label}</label>
+    <div className="field">
+      <label htmlFor={id}>{label}</label>
       {children}
-      {error && <div style={{ fontSize: 12, color: 'var(--brand)', marginTop: 4, fontWeight: 600 }}>⚠ {error}</div>}
+      {error && (
+        <p id={`${id}-error`} className="field__error" role="alert">
+          <CircleAlert size={16} aria-hidden="true" />
+          {error}
+        </p>
+      )}
+    </div>
+  );
+}
+
+function PasswordInput({ showLabel, ...props }) {
+  const [shown, setShown] = useState(false);
+  return (
+    <div className="field__control">
+      <input {...props} type={shown ? 'text' : 'password'} className="input" />
+      <button
+        type="button"
+        className="icon-btn field__toggle"
+        aria-pressed={shown}
+        aria-label={showLabel}
+        onClick={() => setShown(s => !s)}
+      >
+        {shown ? <EyeOff size={20} aria-hidden="true" /> : <Eye size={20} aria-hidden="true" />}
+      </button>
     </div>
   );
 }
 
 export default function Signup() {
   const { signup } = useAuth();
-  const { t } = useLanguage();
+  const { t, tr } = useLanguage();
   const navigate = useNavigate();
   const [form, setForm] = useState({ name: '', email: '', password: '', confirm: '' });
   const [errors, setErrors] = useState({});
@@ -47,50 +72,58 @@ export default function Signup() {
     }
   };
 
-  const inputStyle = (hasErr) => ({
-    width: '100%', padding: '11px 14px', borderRadius: 10,
-    border: `2px solid ${hasErr ? 'var(--brand)' : '#e5e7eb'}`, fontFamily: 'Cairo, sans-serif',
-    fontSize: 14, color: '#1a1a2e', outline: 'none', boxSizing: 'border-box', background: 'white',
-  });
-
-  const focus = (field) => (e) => { if (!errors[field]) e.target.style.borderColor = 'var(--brand)'; };
-  const blur  = (field) => (e) => { if (!errors[field]) e.target.style.borderColor = '#e5e7eb'; };
+  // ties an input to its error message when there is one
+  const errorProps = (field, id) => (errors[field]
+    ? { 'aria-invalid': true, 'aria-describedby': `${id}-error` }
+    : {});
 
   return (
-    <div style={{ maxWidth: 440, margin: '60px auto', padding: '0 20px' }}>
-      <div style={{ background: 'white', borderRadius: 24, padding: 40, boxShadow: '0 8px 40px rgba(0,0,0,0.1)' }}>
-        <div style={{ textAlign: 'center', marginBottom: 32 }}>
-          <div style={{ marginBottom: 12, display: 'flex', justifyContent: 'center' }}>
-            <Logo size={72} />
-          </div>
-          <h1 style={{ fontWeight: 800, fontSize: 24, color: '#1a1a2e', margin: '0 0 6px' }}>{t('signUp')}</h1>
-          <p style={{ color: '#6b7280', fontSize: 14, margin: 0 }}>{t('storeName')}</p>
+    <div className="container auth">
+      <div className="auth__card diecut">
+        <div className="auth__head">
+          <Logo size={72} />
+          <h1>{t('signUp')}</h1>
         </div>
 
-        <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-          <Field label={t('fullNameLabel')} error={errors.name}>
-            <input value={form.name} onChange={set('name')} placeholder={t('namePlaceholder')} style={inputStyle(!!errors.name)} onFocus={focus('name')} onBlur={blur('name')} />
+        <form onSubmit={handleSubmit} className="auth__form">
+          <Field id="signup-name" label={t('fullNameLabel')} error={errors.name}>
+            <input
+              id="signup-name" name="name" autoComplete="name" className="input"
+              value={form.name} onChange={set('name')} placeholder={t('namePlaceholder')}
+              {...errorProps('name', 'signup-name')}
+            />
           </Field>
-          <Field label={t('emailLabel')} error={errors.email}>
-            <input type="email" value={form.email} onChange={set('email')} placeholder={t('emailPlaceholder')} style={inputStyle(!!errors.email)} onFocus={focus('email')} onBlur={blur('email')} />
+          <Field id="signup-email" label={t('emailLabel')} error={errors.email}>
+            <input
+              id="signup-email" name="email" type="email" autoComplete="email" dir="ltr" className="input"
+              value={form.email} onChange={set('email')} placeholder={t('emailPlaceholder')}
+              {...errorProps('email', 'signup-email')}
+            />
           </Field>
-          <Field label={t('passwordLabel')} error={errors.password}>
-            <input type="password" value={form.password} onChange={set('password')} style={inputStyle(!!errors.password)} onFocus={focus('password')} onBlur={blur('password')} />
+          <Field id="signup-password" label={t('passwordLabel')} error={errors.password}>
+            <PasswordInput
+              id="signup-password" name="password" autoComplete="new-password"
+              value={form.password} onChange={set('password')}
+              showLabel={tr('إظهار كلمة المرور', 'Show password', 'הצגת הסיסמה')}
+              {...errorProps('password', 'signup-password')}
+            />
           </Field>
-          <Field label={t('confirmPasswordLabel')} error={errors.confirm}>
-            <input type="password" value={form.confirm} onChange={set('confirm')} style={inputStyle(!!errors.confirm)} onFocus={focus('confirm')} onBlur={blur('confirm')} />
+          <Field id="signup-confirm" label={t('confirmPasswordLabel')} error={errors.confirm}>
+            <PasswordInput
+              id="signup-confirm" name="confirm" autoComplete="new-password"
+              value={form.confirm} onChange={set('confirm')}
+              showLabel={tr('إظهار تأكيد كلمة المرور', 'Show password confirmation', 'הצגת אימות הסיסמה')}
+              {...errorProps('confirm', 'signup-confirm')}
+            />
           </Field>
-          <button type="submit" style={{ padding: '13px 20px', background: 'var(--brand)', color: 'white', border: 'none', borderRadius: 12, fontFamily: 'Cairo, sans-serif', fontWeight: 800, fontSize: 16, cursor: 'pointer', marginTop: 4, transition: 'background 0.2s' }}
-            onMouseEnter={e => e.currentTarget.style.background = 'var(--brand-dark)'}
-            onMouseLeave={e => e.currentTarget.style.background = 'var(--brand)'}
-          >
+          <button type="submit" className="btn btn--primary btn--block">
             {t('signupBtn')}
           </button>
         </form>
 
-        <p style={{ textAlign: 'center', marginTop: 24, fontSize: 14, color: '#6b7280', margin: '24px 0 0' }}>
+        <p className="auth__switch">
           {t('hasAccount')}{' '}
-          <Link to="/login" style={{ color: 'var(--brand)', fontWeight: 700, textDecoration: 'none' }}>{t('signIn')}</Link>
+          <Link to="/login" className="textlink">{t('signIn')}</Link>
         </p>
       </div>
     </div>

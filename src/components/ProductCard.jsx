@@ -1,149 +1,126 @@
-import { useNavigate } from 'react-router-dom';
+import { useRef } from 'react';
+import { Link } from 'react-router-dom';
+import { Heart, Eye, Flame, Star, ShoppingBag, Minus, Plus, Trash2 } from 'lucide-react';
+import toast from 'react-hot-toast';
 import { useCart } from '../context/CartContext';
 import { useLanguage } from '../context/LanguageContext';
 import { useWishlist } from '../context/WishlistContext';
 import { productName } from '../utils/productName';
-import toast from 'react-hot-toast';
+import { categoryLabel, formatPrice } from '../utils/categories';
+import { useReveal } from '../hooks/useReveal';
+import { openQuickView } from './uiStore';
 
-const HEAT_LABELS = ['', '🌶️', '🌶️🌶️', '🌶️🌶️🌶️', '🌶️🌶️🌶️🌶️', '🌶️🌶️🌶️🌶️🌶️'];
-
-export default function ProductCard({ product }) {
-  const { addItem, items } = useCart();
-  const navigate = useNavigate();
-  const { t, isRTL, lang } = useLanguage();
+export default function ProductCard({ product, index = 0 }) {
+  const { addItem, items, updateQty } = useCart();
+  const { t, tr, lang } = useLanguage();
   const { toggleWishlist, inWishlist } = useWishlist();
-  const inCart = items.find(i => i.id === product.id);
+  const ref = useRef(null);
+  useReveal(ref);
+
+  const name = productName(product, lang);
+  const qty = items.find(i => i.id === product.id)?.quantity ?? 0;
   const wishlisted = inWishlist(product.id);
   const outOfStock = !product.inStock || product.stock === 0;
   const lowStock = product.inStock && product.stock != null && product.stock > 0 && product.stock <= 5;
+  const heatLabels = t('heatLabels');
+  const raw = (product.description || '').trim();
+  const desc = raw.length > 80 ? `${raw.slice(0, 78).trimEnd()}…` : raw;
 
-  const handleWishlist = (e) => {
-    e.stopPropagation();
+  // one tag at most, the most useful one
+  let tag = null;
+  if (outOfStock) tag = { text: t('badgeOutOfStock'), cls: 'tag--ink' };
+  else if (lowStock) tag = { text: tr(`بقي ${product.stock} فقط`, `Only ${product.stock} left`, `נשארו ${product.stock} בלבד`), cls: 'tag--rose' };
+  else if (product.isNew) tag = { text: t('badgeNew'), cls: '' };
+
+  const handleWishlist = () => {
     const added = toggleWishlist(product.id);
-    if (!added) {
-      toast(isRTL ? t('loginToWishlistMsg') : t('loginToWishlistMsg'), {
-        icon: '❤️',
-        style: { fontFamily: 'Cairo, sans-serif', direction: isRTL ? 'rtl' : 'ltr' },
-      });
-    }
+    if (added === false) toast(t('loginToWishlistMsg'), { icon: <Heart size={18} aria-hidden="true" /> });
   };
 
-  const handleAdd = () => {
-    addItem(product);
-    const msg = isRTL
-      ? `تمت الإضافة إلى السلة! ${product.emoji}`
-      : `Added to cart! ${product.emoji}`;
-    toast.success(msg, {
-      style: { fontFamily: 'Cairo, sans-serif', direction: isRTL ? 'rtl' : 'ltr', fontWeight: 600 },
-      iconTheme: { primary: 'var(--brand)', secondary: '#fff' },
-    });
-  };
+  // the card adds in place; the stepper takes over once the snack is in the cart
+  const atMax = product.stock != null && product.stock > 0 && qty >= product.stock;
 
   return (
-    <div
-      style={{
-        background: 'var(--card)',
-        borderRadius: 16,
-        overflow: 'hidden',
-        boxShadow: 'var(--shadow-md)',
-        border: 'var(--card-border)',
-        display: 'flex',
-        flexDirection: 'column',
-        position: 'relative',
-        cursor: 'pointer',
-      }}
-      onClick={() => navigate(`/product/${product.id}`)}
-      onMouseEnter={e => { e.currentTarget.style.transform = 'translateY(-4px)'; e.currentTarget.style.boxShadow = '0 8px 24px rgba(0,0,0,0.14)'; }}
-      onMouseLeave={e => { e.currentTarget.style.transform = 'translateY(0)'; e.currentTarget.style.boxShadow = 'var(--shadow-md)'; }}
-    >
-      {/* Wishlist heart */}
-      <button
-        onClick={handleWishlist}
-        style={{ position: 'absolute', top: 10, left: 10, zIndex: 1, background: wishlisted ? 'var(--brand-soft)' : 'var(--card)', border: `2px solid ${wishlisted ? 'var(--brand)' : 'var(--border)'}`, borderRadius: 8, width: 32, height: 32, display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', fontSize: 15, boxShadow: 'var(--shadow-sm)' }}
-        title={wishlisted ? t('removeFromWishlist') : t('addToWishlist')}
-      >
-        {wishlisted ? '❤️' : '🤍'}
-      </button>
-
-      {/* Badges */}
-      <div style={{ position: 'absolute', top: 10, right: 10, display: 'flex', flexDirection: 'column', gap: 4, zIndex: 1 }}>
-        {product.isNew && (
-          <span style={{ background: 'var(--brand-blue)', color: 'white', fontSize: 11, fontWeight: 700, padding: '3px 8px', borderRadius: 6 }}>{t('badgeNew')}</span>
-        )}
-        {product.isFeatured && (
-          <span style={{ background: 'var(--brand)', color: 'white', fontSize: 11, fontWeight: 700, padding: '3px 8px', borderRadius: 6 }}>{t('badgeFeatured')}</span>
-        )}
-        {outOfStock && (
-          <span style={{ background: '#6b7280', color: 'white', fontSize: 11, fontWeight: 700, padding: '3px 8px', borderRadius: 6 }}>{t('badgeOutOfStock')}</span>
-        )}
-        {lowStock && (
-          <span style={{ background: '#f97316', color: 'white', fontSize: 11, fontWeight: 700, padding: '3px 8px', borderRadius: 6 }}>🔥 {isRTL ? `بقي ${product.stock} فقط!` : `Only ${product.stock} left!`}</span>
-        )}
-      </div>
-
-      {/* Image */}
-      <div style={{ background: 'linear-gradient(135deg, var(--brand-soft) 0%, #fbf3df 100%)', aspectRatio: '4 / 3', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 72, overflow: 'hidden' }}>
-        {product.imageUrl
-          ? <img src={product.imageUrl} alt={productName(product, lang)} style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
-          : product.emoji}
-      </div>
-
-      {/* Content */}
-      <div style={{ padding: '14px 16px', display: 'flex', flexDirection: 'column', gap: 8, flex: 1 }}>
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-          <span style={{ fontSize: 12, color: 'var(--brand)', fontWeight: 700, background: 'var(--brand-soft)', padding: '2px 8px', borderRadius: 6 }}>
-            {product.category}
-          </span>
-          {product.heat > 0 && (
-            <span style={{ fontSize: 11 }} title={`Heat: ${product.heat}/5`}>
-              {HEAT_LABELS[product.heat]}
-            </span>
-          )}
+    <article ref={ref} className={`pcard${outOfStock ? ' is-out' : ''}`} data-reveal style={{ '--i': index % 4 }}>
+      <div className="pcard__frame">
+        {tag && <span className={`tag pcard__tag ${tag.cls}`}>{tag.text}</span>}
+        <div className="diecut diecut--photo">
+          <figure className={`photo${product.imageUrl ? '' : ' photo--emoji'}`}>
+            {product.imageUrl
+              ? <img src={product.imageUrl} alt="" loading="lazy" decoding="async" />
+              : <span aria-hidden="true">{product.emoji}</span>}
+          </figure>
         </div>
-
-        <div style={{ fontWeight: 700, fontSize: 14, color: 'var(--text)', lineHeight: 1.4 }} className="line-clamp-2">
-          {productName(product, lang)}
-        </div>
-
-        <div style={{ fontSize: 12, color: 'var(--subtext)', lineHeight: 1.5, flex: 1 }} className="line-clamp-2">
-          {product.description}
-        </div>
-
-        <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-          <div style={{ display: 'flex', gap: 2 }}>
-            {[1,2,3,4,5].map(s => (
-              <span key={s} style={{ fontSize: 13, color: s <= Math.round(product.rating) ? '#f59e0b' : 'var(--border)' }}>★</span>
-            ))}
-          </div>
-          <span style={{ fontSize: 12, color: 'var(--subtext)' }}>{product.rating} ({product.reviews})</span>
-        </div>
-
-        <div style={{ fontSize: 11, color: 'var(--muted)' }}>{product.brand}</div>
-
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: 4 }}>
-          <div style={{ fontWeight: 800, fontSize: 18, color: 'var(--text)' }}>
-            {product.price.toFixed(2)} <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--subtext)' }}>{t('currency')}</span>
-          </div>
+        <div className="pcard__actions">
           <button
-            onClick={e => { e.stopPropagation(); handleAdd(); }}
-            disabled={outOfStock}
-            style={{
-              background: outOfStock ? 'var(--muted-bg)' : inCart ? 'var(--brand-blue)' : 'var(--brand)',
-              color: outOfStock ? 'var(--muted)' : 'white',
-              border: 'none',
-              borderRadius: 10,
-              padding: '8px 16px',
-              fontFamily: 'Cairo, sans-serif',
-              fontWeight: 700,
-              fontSize: 13,
-              cursor: outOfStock ? 'not-allowed' : 'pointer',
-              whiteSpace: 'nowrap',
-            }}
+            type="button"
+            className="icon-btn icon-btn--raised"
+            aria-pressed={wishlisted}
+            aria-label={`${wishlisted ? t('removeFromWishlist') : t('addToWishlist')}: ${name}`}
+            onClick={handleWishlist}
           >
-            {outOfStock ? t('outOfStock') : inCart ? t('inCart') : t('addToCart')}
+            <Heart size={20} fill={wishlisted ? 'currentColor' : 'none'} aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            className="icon-btn icon-btn--raised"
+            aria-label={`${tr('نظرة سريعة', 'Quick view', 'הצצה מהירה')}: ${name}`}
+            onClick={() => openQuickView(product)}
+          >
+            <Eye size={20} aria-hidden="true" />
           </button>
         </div>
       </div>
-    </div>
+
+      <div className="pcard__body">
+        <h3 className="pcard__title line-clamp-2">
+          <Link to={`/product/${product.id}`}>{name}</Link>
+        </h3>
+        <div className="pcard__meta">
+          <span>{categoryLabel(product.category, t)}</span>
+          {product.brand && <span>{product.brand}</span>}
+          {product.heat > 0 && (
+            <span className="heat"><Flame size={14} aria-hidden="true" />{heatLabels[product.heat]}</span>
+          )}
+          {product.reviews > 0 && (
+            <span className="rating"><Star size={14} aria-hidden="true" />{product.rating} ({product.reviews})</span>
+          )}
+        </div>
+        {desc && <p className="pcard__desc">{desc}</p>}
+        <div className="pcard__foot">
+          <span className="price">{formatPrice(product.price)}<small>{t('currency')}</small></span>
+          {qty > 0 ? (
+            <div className="stepper pcard__stepper" role="group" aria-label={`${t('inCart')}: ${name}`}>
+              <button
+                type="button"
+                onClick={() => updateQty(product.id, qty - 1)}
+                aria-label={`${qty === 1 ? tr('إزالة من السلة', 'Remove from cart', 'הסרה מהסל') : tr('إنقاص الكمية', 'Decrease quantity', 'הפחתת כמות')}: ${name}`}
+              >
+                {qty === 1 ? <Trash2 size={18} aria-hidden="true" /> : <Minus size={18} aria-hidden="true" />}
+              </button>
+              <output aria-live="polite">{qty}</output>
+              <button
+                type="button"
+                onClick={() => updateQty(product.id, qty + 1)}
+                disabled={atMax}
+                aria-label={`${tr('زيادة الكمية', 'Increase quantity', 'הגדלת כמות')}: ${name}`}
+              >
+                <Plus size={18} aria-hidden="true" />
+              </button>
+            </div>
+          ) : (
+            <button
+              type="button"
+              className="btn btn--sm"
+              onClick={() => addItem(product)}
+              disabled={outOfStock}
+              aria-label={`${outOfStock ? t('outOfStock') : t('addToCart')}: ${name}`}
+            >
+              {outOfStock ? t('outOfStock') : <><ShoppingBag size={16} aria-hidden="true" />{t('addToCart')}</>}
+            </button>
+          )}
+        </div>
+      </div>
+    </article>
   );
 }

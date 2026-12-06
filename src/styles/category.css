@@ -1,0 +1,33 @@
+/* Category page (/category/:category) on the Sticker system: breadcrumbs, the die-cut fill hero, other categories. The toolbar, empty state and switch come from catalog.css. Tokens only. */
+
+.category-page { padding-block-start: var(--space-lg); }
+
+/* ── Breadcrumbs: an ordered list, the separator drawn in CSS ── */
+.category-crumbs { margin-block-end: var(--space-lg); }
+.category-crumbs ol { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2xs) var(--space-xs); margin: 0; padding: 0; list-style: none; color: var(--color-muted); font-size: var(--text-sm); }
+.category-crumbs li { display: inline-flex; align-items: center; gap: var(--space-xs); min-height: 44px; }
+.category-crumbs li + li::before { content: "/"; content: "/" / ""; color: var(--color-muted); }
+.category-crumbs a { display: inline-flex; align-items: center; min-height: 44px; color: var(--color-ink-2); }
+.category-crumbs [aria-current="page"] { color: var(--color-ink); font-weight: 600; }
+
+/* ── Hero: one die-cut fill with the category icon ── */
+.fill.category-hero { --tilt: -1deg; grid-template-columns: minmax(0, 1fr) auto; align-items: center; align-content: center; gap: var(--space-lg); margin-block-end: var(--space-2xl); padding: var(--space-xl); }
+.category-hero.fill:hover, .category-hero.fill:active { translate: none; rotate: var(--tilt); box-shadow: var(--shadow-card); }
+.category-hero__copy { display: grid; justify-items: start; gap: var(--space-xs); min-width: 0; }
+.category-hero h1 { color: inherit; font-size: var(--text-display); max-width: 16ch; text-wrap: balance; }
+.category-hero__line { font-size: var(--text-lg); font-weight: 600; }
+.category-hero__count { display: flex; align-items: baseline; gap: var(--space-xs); margin-block-start: var(--space-xs); font-weight: 600; }
+.category-hero__figure { font: var(--display-weight) var(--text-3xl)/1 var(--font-display); font-variant-numeric: tabular-nums; }
+.category-hero__icon { display: grid; place-items: center; rotate: 3deg; }
+.category-hero .category-hero__icon svg { width: 120px; height: 120px; }
+
+/* ── Other categories as chip links ── */
+.category-others { margin-block-end: var(--space-2xl); }
+.category-others ul { margin: 0; padding: 0; list-style: none; }
+.category-others .chip svg { flex-shrink: 0; }
+
+@media (max-width: 40rem) {
+  .fill.category-hero { --tilt: -0.6deg; padding: var(--space-lg); gap: var(--space-md); margin-block-end: var(--space-xl); }
+  .category-hero .category-hero__icon svg { width: 64px; height: 64px; }
+  .category-others { margin-block-end: var(--space-xl); }
+}

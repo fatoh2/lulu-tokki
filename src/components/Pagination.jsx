@@ -1,7 +1,9 @@
+import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext';
+import '../styles/catalog.css';
 
 export default function Pagination({ currentPage, totalPages, onPageChange }) {
-  const { isRTL } = useLanguage();
+  const { tr } = useLanguage();
   if (totalPages <= 1) return null;
 
   const getPages = () => {
@@ -11,44 +13,51 @@ export default function Pagination({ currentPage, totalPages, onPageChange }) {
     return [1, '…', currentPage - 1, currentPage, currentPage + 1, '…', totalPages];
   };
 
-  const btn = (content, page, active = false, disabled = false) => (
-    <button
-      key={typeof content === 'number' ? content : content + page}
-      onClick={() => !disabled && page && onPageChange(page)}
-      disabled={disabled}
-      style={{
-        minWidth: 38,
-        height: 38,
-        borderRadius: 8,
-        border: `2px solid ${active ? 'var(--brand)' : '#e5e7eb'}`,
-        background: active ? 'var(--brand)' : 'white',
-        color: active ? 'white' : disabled ? '#d1d5db' : '#374151',
-        fontFamily: 'Cairo, sans-serif',
-        fontWeight: 700,
-        fontSize: 14,
-        cursor: disabled ? 'default' : 'pointer',
-        transition: 'all 0.15s',
-        padding: '0 6px',
-      }}
-      onMouseEnter={e => { if (!active && !disabled) e.currentTarget.style.borderColor = 'var(--brand)'; }}
-      onMouseLeave={e => { if (!active && !disabled) e.currentTarget.style.borderColor = '#e5e7eb'; }}
-    >
-      {content}
-    </button>
-  );
-
-  const prevArrow = isRTL ? '→' : '←';
-  const nextArrow = isRTL ? '←' : '→';
+  const pageWord = tr('صفحة', 'Page', 'עמוד');
 
   return (
-    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, padding: '32px 0 8px', flexWrap: 'wrap' }}>
-      {btn(prevArrow, currentPage - 1, false, currentPage === 1)}
-      {getPages().map((p, i) =>
-        p === '…'
-          ? <span key={`ellipsis-${i}`} style={{ color: '#9ca3af', padding: '0 4px', fontWeight: 700 }}>…</span>
-          : btn(p, p, p === currentPage)
-      )}
-      {btn(nextArrow, currentPage + 1, false, currentPage === totalPages)}
-    </div>
+    <nav className="pager" aria-label={tr('التنقل بين الصفحات', 'Pagination', 'ניווט בין עמודים')}>
+      <ul>
+        <li>
+          <button
+            type="button"
+            className="pager__btn"
+            onClick={() => onPageChange(currentPage - 1)}
+            disabled={currentPage === 1}
+            aria-label={tr('الصفحة السابقة', 'Previous page', 'העמוד הקודם')}
+          >
+            <ChevronLeft size={20} aria-hidden="true" />
+          </button>
+        </li>
+        {getPages().map((p, i) => (
+          <li key={p === '…' ? `gap-${i}` : p}>
+            {p === '…' ? (
+              <span className="pager__gap" aria-hidden="true">…</span>
+            ) : (
+              <button
+                type="button"
+                className="pager__btn"
+                onClick={() => p !== currentPage && onPageChange(p)}
+                aria-current={p === currentPage ? 'page' : undefined}
+                aria-label={`${pageWord} ${p}`}
+              >
+                {p}
+              </button>
+            )}
+          </li>
+        ))}
+        <li>
+          <button
+            type="button"
+            className="pager__btn"
+            onClick={() => onPageChange(currentPage + 1)}
+            disabled={currentPage === totalPages}
+            aria-label={tr('الصفحة التالية', 'Next page', 'העמוד הבא')}
+          >
+            <ChevronRight size={20} aria-hidden="true" />
+          </button>
+        </li>
+      </ul>
+    </nav>
   );
 }

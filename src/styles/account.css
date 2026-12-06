@@ -1,0 +1,77 @@
+/* Account, sign in and sign up, on the Sticker system. Tokens only. */
+
+/* ── Sign in and sign up: one narrow die-cut card ── */
+.auth { display: grid; justify-items: center; padding-block: var(--space-2xl) var(--space-3xl); }
+.auth__card { width: 100%; max-width: 30rem; display: grid; gap: var(--space-lg); padding: var(--space-xl); }
+.auth__head { display: grid; justify-items: center; gap: var(--space-sm); text-align: center; }
+.auth__head h1 { font-size: var(--text-3xl); max-width: none; text-wrap: balance; }
+.auth__sub { color: var(--color-ink-2); }
+.auth__form { display: grid; gap: var(--space-md); }
+.auth__form .btn--primary { margin-block-start: var(--space-xs); }
+.auth__actions { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--space-md); }
+.auth__switch { text-align: center; color: var(--color-ink-2); }
+
+.field { display: grid; gap: var(--space-xs); }
+.field > label { font-weight: 600; }
+.field__control { position: relative; }
+.input { width: 100%; min-height: 48px; padding-inline: var(--space-md); border: 0; border-radius: var(--radius-pill); background: var(--color-paper); color: var(--color-ink); box-shadow: inset 0 0 0 2px var(--color-rule); font-size: var(--text-md); }
+.input:hover { box-shadow: inset 0 0 0 2px var(--color-ink-2); }
+.input:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; box-shadow: inset 0 0 0 2px var(--color-ink); }
+.input::placeholder { color: var(--color-muted); }
+.input:disabled { opacity: 0.55; cursor: not-allowed; }
+.input[aria-invalid="true"] { box-shadow: inset 0 0 0 2px var(--color-error); }
+.field__control .input { padding-inline-end: var(--space-2xl); }
+.field__toggle { position: absolute; inset-block-start: var(--space-3xs); inset-inline-end: var(--space-3xs); }
+
+.field__error, .auth__alert { display: flex; align-items: flex-start; gap: var(--space-xs); color: var(--color-error); font-size: var(--text-sm); font-weight: 600; }
+.field__error svg, .auth__alert svg { flex-shrink: 0; margin-block-start: var(--space-3xs); }
+.auth__alert { padding: var(--space-sm) var(--space-md); border-radius: var(--radius-card); background: var(--color-paper); box-shadow: inset 0 0 0 2px var(--color-error); }
+/* vinyl: the error red is too dark on the dark paper, so the rose focus tone carries it */
+[data-theme="dark"] .field__error, [data-theme="dark"] .auth__alert { color: var(--color-focus); }
+[data-theme="dark"] .auth__alert, [data-theme="dark"] .input[aria-invalid="true"] { box-shadow: inset 0 0 0 2px var(--color-focus); }
+
+/* ── Account ── */
+.account { display: grid; gap: var(--space-xl); padding-block: var(--space-2xl) var(--space-3xl); }
+.account__head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-md) var(--space-lg); padding-block-end: var(--space-lg); border-bottom: var(--rule-bar) dashed var(--color-rule); }
+.account__who { display: flex; align-items: center; gap: var(--space-md); min-width: 0; }
+.account__avatar { width: var(--space-2xl); height: var(--space-2xl); flex-shrink: 0; font: var(--display-weight) var(--text-2xl)/1 var(--font-display); }
+.account__id { min-width: 0; }
+.account__id h1 { font-size: var(--text-section); max-width: none; text-wrap: balance; }
+.account__name { font-weight: 600; font-size: var(--text-lg); }
+.account__email { color: var(--color-muted); overflow-wrap: anywhere; }
+
+.account-tabs .chip:active { translate: 0 1px; }
+.account-tabs .chip[aria-selected="true"] { background: var(--color-ink); color: var(--color-paper); box-shadow: none; }
+.account-tabs__count { min-width: var(--space-lg); padding: var(--space-3xs) var(--space-xs); border-radius: var(--radius-pill); background: var(--color-paper-2); color: var(--color-ink); font-size: var(--text-xs); text-align: center; font-variant-numeric: tabular-nums; }
+.account-tabs .chip[aria-selected="true"] .account-tabs__count { background: var(--color-accent-2); color: var(--color-accent-2-ink); }
+.account-panel:focus-visible { outline: 2px solid var(--color-focus); outline-offset: var(--space-xs); border-radius: var(--radius-card); }
+
+.account-empty { display: grid; justify-items: start; gap: var(--space-md); max-width: 40rem; padding: var(--space-xl); }
+.account-empty h2 { font-size: var(--text-2xl); text-wrap: balance; }
+.account-empty p { color: var(--color-ink-2); }
+
+/* order history: one die-cut card per order, items as ruled rows */
+.orders { margin: 0; padding: 0; list-style: none; display: grid; gap: var(--space-xl); }
+.order { display: grid; gap: var(--space-md); padding: var(--space-lg); }
+.order__head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: var(--space-sm) var(--space-md); }
+.order__label { display: block; font-size: var(--text-sm); font-weight: 600; color: var(--color-muted); }
+.order__date { font-size: var(--text-title); max-width: none; text-wrap: balance; }
+.order__meta { font-size: var(--text-sm); color: var(--color-muted); overflow-wrap: anywhere; }
+.order__items { margin: 0; padding: 0; list-style: none; display: grid; }
+.order__item { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: var(--space-md); padding-block: var(--space-sm); border-top: var(--rule-bar) dashed var(--color-rule); }
+.order__info { display: grid; gap: var(--space-3xs); min-width: 0; }
+.order__name { font-weight: 600; overflow-wrap: anywhere; }
+.order__qty { font-size: var(--text-sm); color: var(--color-muted); font-variant-numeric: tabular-nums; }
+.order__line { font-size: var(--text-lg); }
+.order__foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-md); padding-block-start: var(--space-md); border-top: var(--rule-bar) solid var(--color-ink); }
+.order__total { display: flex; align-items: baseline; gap: var(--space-sm); font-weight: 600; }
+.order__total .price { font-size: var(--text-2xl); }
+
+@media (max-width: 40rem) {
+  .auth { padding-block: var(--space-xl) var(--space-2xl); }
+  .auth__card { padding: var(--space-lg); }
+  .account { padding-block: var(--space-xl) var(--space-2xl); }
+  .account-empty { padding: var(--space-lg); }
+  .order { padding: var(--space-md); }
+  .order__item { gap: var(--space-sm); }
+}

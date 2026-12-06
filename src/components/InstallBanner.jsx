@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
+import { Share, SquarePlus, X } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext';
+import '../styles/install.css';
 
 const DISMISS_KEY = 'lulu-tokki-install-dismissed-at';
 const DISMISS_FOR_MS = 7 * 24 * 60 * 60 * 1000;
@@ -30,7 +32,7 @@ export default function InstallBanner() {
   const [installPrompt, setInstallPrompt] = useState(null);
   const [visible, setVisible] = useState(false);
   const [showManualHelp, setShowManualHelp] = useState(isIosDevice);
-  const { isRTL, tr } = useLanguage();
+  const { tr } = useLanguage();
 
   useEffect(() => {
     if (!isMobileDevice() || isStandalone()) return undefined;
@@ -88,46 +90,38 @@ export default function InstallBanner() {
 
   return (
     <aside
+      className="diecut install pwa-install-banner"
       role="dialog"
       aria-modal="false"
       aria-label={tr('تثبيت تطبيق Lulu Tokki', 'Install Lulu Tokki', 'התקנת Lulu Tokki')}
-      style={{
-        position: 'fixed', insetInline: 14, bottom: 'max(18px, env(safe-area-inset-bottom))', zIndex: 2000,
-        maxWidth: 430, marginInline: 'auto', padding: 16, borderRadius: 22,
-        background: 'linear-gradient(145deg, #fffdf9, #fff4f7)', color: 'var(--text)',
-        border: '1px solid rgba(184,100,125,0.22)', boxShadow: '0 18px 55px rgba(78,42,55,0.24)',
-        fontFamily: 'Cairo, sans-serif', direction: isRTL ? 'rtl' : 'ltr',
-      }}
     >
-      <button
-        type="button"
-        onClick={handleDismiss}
-        aria-label={tr('إغلاق', 'Close', 'סגירה')}
-        style={{ position: 'absolute', insetInlineEnd: 10, top: 10, width: 30, height: 30, border: 0, borderRadius: '50%', background: 'rgba(184,100,125,0.1)', color: 'var(--brand)', fontSize: 18, cursor: 'pointer' }}
-      >×</button>
-
-      <div style={{ display: 'flex', alignItems: 'center', gap: 14, paddingInlineEnd: 24 }}>
-        <img src="/icon-192-v3.png" alt="" width="62" height="62" style={{ borderRadius: 16, boxShadow: '0 6px 18px rgba(184,100,125,0.2)', flexShrink: 0 }} />
-        <div>
-          <div style={{ fontWeight: 900, fontSize: 16 }}>{tr('ثبّت Lulu Tokki على هاتفك', 'Install Lulu Tokki', 'התקינו את Lulu Tokki')}</div>
-          <div style={{ color: 'var(--subtext)', fontSize: 12, lineHeight: 1.6, marginTop: 2 }}>
-            {tr('وصول أسرع وتجربة مريحة من الشاشة الرئيسية', 'Faster access from your home screen', 'גישה מהירה ונוחה ממסך הבית')}
-          </div>
-        </div>
+      <div className="install__head">
+        <img className="install__icon" src="/icon-192-v3.png" alt="" width="56" height="56" />
+        <p className="install__text">
+          {tr(
+            'ثبّت Lulu Tokki على هاتفك لوصول أسرع من الشاشة الرئيسية.',
+            'Install Lulu Tokki for faster access from your home screen.',
+            'התקינו את Lulu Tokki לגישה מהירה ונוחה ממסך הבית.'
+          )}
+        </p>
+        <button
+          type="button"
+          className="icon-btn install__close"
+          onClick={handleDismiss}
+          aria-label={tr('إغلاق', 'Close', 'סגירה')}
+        ><X size={20} aria-hidden="true" /></button>
       </div>
 
       {showManualHelp && !installPrompt ? (
-        <div style={{ marginTop: 13, padding: '10px 12px', borderRadius: 12, background: 'rgba(248,219,228,0.45)', fontSize: 12, lineHeight: 1.7 }}>
+        <div className="install__help">
           {isIosDevice()
             ? (
-              <div dir="ltr" style={{ textAlign: 'left' }}>
-                <div style={{ fontWeight: 900, fontSize: 13, color: 'var(--text)', marginBottom: 7 }}>
-                  Install on iPhone using Safari:
-                </div>
-                <ol style={{ margin: 0, paddingLeft: 20, display: 'grid', gap: 5, color: 'var(--subtext)' }}>
-                  <li>Tap the <strong style={{ color: 'var(--text)' }}>Share</strong> button <span aria-hidden="true">⬆️</span> at the bottom of Safari.</li>
-                  <li>Scroll down and tap <strong style={{ color: 'var(--text)' }}>Add to Home Screen</strong> <span aria-hidden="true">＋</span>.</li>
-                  <li>Tap <strong style={{ color: 'var(--text)' }}>Add</strong> in the top-right corner.</li>
+              <div dir="ltr" lang="en">
+                <p className="install__help-title">Install on iPhone using Safari:</p>
+                <ol>
+                  <li>Tap the <strong>Share</strong> button <Share size={16} aria-hidden="true" /> at the bottom of Safari.</li>
+                  <li>Scroll down and tap <strong>Add to Home Screen</strong> <SquarePlus size={16} aria-hidden="true" />.</li>
+                  <li>Tap <strong>Add</strong> in the top-right corner.</li>
                 </ol>
               </div>
             )
@@ -135,14 +129,9 @@ export default function InstallBanner() {
         </div>
       ) : null}
 
-      <div style={{ display: 'flex', gap: 9, marginTop: 14 }}>
-        <button type="button" onClick={handleInstall} style={{ flex: 1, padding: '10px 16px', border: 0, borderRadius: 12, background: 'var(--brand)', color: 'white', fontFamily: 'inherit', fontWeight: 800, fontSize: 14, cursor: 'pointer' }}>
-          {installPrompt ? tr('تثبيت الآن', 'Install now', 'התקנה עכשיו') : tr('طريقة التثبيت', 'How to install', 'איך מתקינים')}
-        </button>
-        <button type="button" onClick={handleDismiss} style={{ padding: '10px 16px', border: '1px solid var(--border)', borderRadius: 12, background: 'var(--card)', color: 'var(--subtext)', fontFamily: 'inherit', fontWeight: 700, fontSize: 13, cursor: 'pointer' }}>
-          {tr('لاحقاً', 'Not now', 'לא עכשיו')}
-        </button>
-      </div>
+      <button type="button" className="btn btn--primary btn--block" onClick={handleInstall}>
+        {installPrompt ? tr('تثبيت الآن', 'Install now', 'התקנה עכשיו') : tr('طريقة التثبيت', 'How to install', 'איך מתקינים')}
+      </button>
     </aside>
   );
 }

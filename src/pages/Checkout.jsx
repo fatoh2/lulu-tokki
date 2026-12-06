@@ -3,31 +3,43 @@ import { Link } from 'react-router-dom';
 import { useCart } from '../context/CartContext';
 import { useLanguage } from '../context/LanguageContext';
 import { useAuth } from '../context/AuthContext';
-import { useIsMobile } from '../hooks/useIsMobile';
 import { db } from '../firebase';
 import { collection, addDoc, doc, getDoc } from 'firebase/firestore';
 import toast from 'react-hot-toast';
+import { Banknote, CircleAlert, CircleCheck, LoaderCircle, Lock, MapPin, TicketPercent, X } from 'lucide-react';
 import { calculateOrderTotals, isValidPhone } from '../utils/order';
+import { productName } from '../utils/productName';
+import { formatPrice } from '../utils/categories';
+import '../styles/cart.css';
 
 const NOTIFY_ORDER_URL = import.meta.env.VITE_NOTIFY_ORDER_URL;
 
-function Field({ label, required, error, children }) {
+function Field({ id, label, required, error, full, children }) {
   return (
-    <div>
-      <label style={{ display: 'block', fontWeight: 700, fontSize: 14, color: '#374151', marginBottom: 6 }}>
-        {label} {required && <span style={{ color: 'var(--brand)' }}>*</span>}
+    <div className={full ? 'field field--full' : 'field'}>
+      <label htmlFor={id}>
+        {label}
+        {required && <span className="field__req" aria-hidden="true">*</span>}
       </label>
       {children}
-      {error && <div style={{ fontSize: 12, color: 'var(--brand)', marginTop: 4, fontWeight: 600 }}>⚠ {error}</div>}
+      {error && (
+        <p id={`${id}-error`} className="field__error">
+          <CircleAlert size={16} aria-hidden="true" />
+          <span>{error}</span>
+        </p>
+      )}
     </div>
   );
 }
 
+function Money({ value, currency }) {
+  return <span className="price">{formatPrice(value)}<small>{currency}</small></span>;
+}
+
 export default function Checkout() {
   const { items, totalPrice, clearCart } = useCart();
-  const { t, tr, isRTL } = useLanguage();
+  const { t, tr, isRTL, lang } = useLanguage();
   const { user } = useAuth();
-  const isMobile = useIsMobile();
   const [submitted, setSubmitted] = useState(false);
   const [submittedOrder, setSubmittedOrder] = useState(null); // snapshot before cart is cleared
   const [form, setForm] = useState({ name: '', phone: '', city: '', district: '', street: '', building: '', notes: '' });
@@ -224,258 +236,302 @@ export default function Checkout() {
 
   if (items.length === 0 && !submitted) {
     return (
-      <div style={{ maxWidth: 500, margin: '80px auto', textAlign: 'center', padding: '0 20px' }}>
-        <div style={{ fontSize: 72, marginBottom: 16 }}>🛒</div>
-        <h2 style={{ fontWeight: 800, fontSize: 22, color: '#1a1a2e', marginBottom: 10 }}>{t('emptyCartTitle')}</h2>
-        <Link to="/store" style={{ display: 'inline-block', padding: '12px 32px', background: 'var(--brand)', color: 'white', borderRadius: 12, textDecoration: 'none', fontWeight: 800, fontSize: 15 }}>
-          {t('backToStoreBtn')}
-        </Link>
-      </div>
+      <section className="section">
+        <div className="container cart-empty">
+          <h1>{t('emptyCartTitle')}</h1>
+          <p>{t('emptyCartMsg')}</p>
+          <Link to="/store" className="btn btn--primary">{t('backToStoreBtn')}</Link>
+        </div>
+      </section>
     );
   }
+
+  const currency = t('currency');
+  const vatNote = tr('السعر يشمل ضريبة القيمة المضافة', 'Price includes VAT', 'המחיר כולל מע״מ');
+  const qtyLabel = tr('الكمية', 'Qty', 'כמות');
+
+  const renderItems = (list) => (
+    <ul className="co-items">
+      {list.map(item => (
+        <li key={item.id} className="co-item">
+          <span className="co-item__thumb">
+            {item.imageUrl ? <img src={item.imageUrl} alt="" /> : <span aria-hidden="true">{item.emoji}</span>}
+          </span>
+          <span className="co-item__text">
+            <span className="co-item__name">{productName(item, lang)}</span>
+            <span className="co-item__meta">
+              {item.variant?.label && <span>{item.variant.label}</span>}
+              <span>{qtyLabel}: {item.quantity}</span>
+            </span>
+          </span>
+          <span className="co-item__sum">{formatPrice(item.price * item.quantity)} {currency}</span>
+        </li>
+      ))}
+    </ul>
+  );
 
   if (submitted && submittedOrder) {
     const o = submittedOrder;
     const addressParts = [o.form.city, o.form.district, o.form.street, o.form.building].filter(Boolean).join(', ');
     return (
-      <div style={{ maxWidth: 600, margin: '40px auto', padding: '0 20px' }}>
-        <div style={{ background: 'var(--card)', borderRadius: 24, padding: '40px 32px', boxShadow: 'var(--shadow-lg)', textAlign: 'center' }}>
-          <div style={{ fontSize: 72, marginBottom: 12 }}>📲</div>
-          <h2 style={{ fontWeight: 900, fontSize: 26, color: 'var(--text)', marginBottom: 8 }}>{t('orderSuccessTitle')}</h2>
-          <p style={{ color: 'var(--subtext)', fontSize: 16, lineHeight: 1.6, marginBottom: 6 }}>
-            {tr(
-              <>شكراً لك يا <strong style={{ color: 'var(--text)' }}>{o.form.name}</strong>! 🎉</>,
-              <>Thank you, <strong style={{ color: 'var(--text)' }}>{o.form.name}</strong>! 🎉</>,
-              <>תודה רבה, <strong style={{ color: 'var(--text)' }}>{o.form.name}</strong>! 🎉</>,
-            )}
-          </p>
-          <p style={{ color: 'var(--muted)', fontSize: 14, lineHeight: 1.6, marginBottom: 28 }}>
-            {o.autoNotified
-              ? tr(
-                  'تم إرسال طلبك تلقائياً إلينا عبر واتساب. سنتواصل معك قريباً لتأكيد التفاصيل. 🐰',
-                  "Your order was sent to us on WhatsApp automatically. We'll reach out shortly to confirm. 🐰",
-                  'ההזמנה שלך נשלחה אלינו אוטומטית בוואטסאפ. ניצור איתך קשר בקרוב לאישור הפרטים. 🐰',
-                )
-              : tr(
-                  'تم فتح واتساب لإرسال طلبك. سنتواصل معك قريباً لتأكيد التفاصيل. 🐰',
-                  "WhatsApp opened to send your order. We'll reach out shortly to confirm. 🐰",
-                  'וואטסאפ נפתח לשליחת ההזמנה. ניצור איתך קשר בקרוב לאישור הפרטים. 🐰',
-                )}
-          </p>
-
-          {/* Order details card */}
-          <div style={{ background: 'var(--muted-bg)', borderRadius: 16, padding: '20px 24px', marginBottom: 20, textAlign: isRTL ? 'right' : 'left' }}>
-            <div style={{ fontWeight: 800, fontSize: 14, color: 'var(--text)', marginBottom: 14, paddingBottom: 10, borderBottom: '2px solid var(--border)' }}>
-              {tr('🛍️ ملخص طلبك', '🛍️ Your Order Summary', '🛍️ סיכום ההזמנה')}
-            </div>
-
-            {/* Items */}
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 14 }}>
-              {o.items.map(item => (
-                <div key={item.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 13, gap: 10 }}>
-                  <span style={{ display: 'flex', alignItems: 'center', gap: 8, color: 'var(--text)', fontWeight: 600, minWidth: 0 }}>
-                    {item.imageUrl
-                      ? <img src={item.imageUrl} alt="" style={{ width: 22, height: 22, borderRadius: 6, objectFit: 'cover', flexShrink: 0 }} />
-                      : <span style={{ flexShrink: 0 }}>{item.emoji}</span>}
-                    <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{item.name} × {item.quantity}</span>
-                  </span>
-                  <span style={{ color: 'var(--text)', fontWeight: 700, flexShrink: 0 }}>{(item.price * item.quantity).toFixed(2)} {t('currency')}</span>
-                </div>
-              ))}
-            </div>
-
-            {/* Totals */}
-            <div style={{ borderTop: '1px solid var(--border)', paddingTop: 12, display: 'flex', flexDirection: 'column', gap: 6 }}>
-              {o.discountAmt > 0 && (
-                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13, color: '#16a34a' }}>
-                  <span>{t('discountLabel')} ({o.appliedPromo?.pct}%)</span>
-                  <span style={{ fontWeight: 700 }}>-{o.discountAmt.toFixed(2)} {t('currency')}</span>
-                </div>
+      <section className="section section--tight" aria-labelledby="done-title">
+        <div className="container co-done">
+          <div className="co-done__head">
+            <span className="co-done__mark"><CircleCheck size={36} aria-hidden="true" /></span>
+            <h1 id="done-title">{t('orderSuccessTitle')}</h1>
+            <p className="lead">
+              {tr(
+                <>شكراً لك يا <strong>{o.form.name}</strong>!</>,
+                <>Thank you, <strong>{o.form.name}</strong>!</>,
+                <>תודה רבה, <strong>{o.form.name}</strong>!</>,
               )}
-              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13, color: 'var(--subtext)' }}>
-                <span>{t('shippingLabel')}</span>
-                <span style={{ fontWeight: 700, color: 'var(--text)' }}>{o.shipping.toFixed(2)} {t('currency')}</span>
-              </div>
-              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 18, fontWeight: 800, color: 'var(--text)', marginTop: 4 }}>
-                <span>{t('totalLabel')}</span>
-                <span style={{ color: 'var(--brand)' }}>{o.total.toFixed(2)} {t('currency')}</span>
-              </div>
-              <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 2 }}>
-                {tr('* السعر يشمل מע"מ', '* Price includes VAT', '* המחיר כולל מע״מ')}
-              </div>
-            </div>
-
-            {/* Delivery address */}
-            <div style={{ marginTop: 14, paddingTop: 12, borderTop: '1px solid var(--border)', fontSize: 13, color: 'var(--subtext)' }}>
-              <span style={{ fontWeight: 700, color: 'var(--text)' }}>📍 {tr('عنوان التوصيل:', 'Delivery to:', 'כתובת למשלוח:')}</span>{' '}
-              {addressParts}
-            </div>
+            </p>
+            <p className="co-done__status">
+              {o.autoNotified
+                ? tr(
+                    'تم إرسال طلبك تلقائياً إلينا عبر واتساب. سنتواصل معك قريباً لتأكيد التفاصيل.',
+                    "Your order was sent to us on WhatsApp automatically. We'll reach out shortly to confirm.",
+                    'ההזמנה שלך נשלחה אלינו אוטומטית בוואטסאפ. ניצור איתך קשר בקרוב לאישור הפרטים.',
+                  )
+                : tr(
+                    'تم فتح واتساب لإرسال طلبك. سنتواصل معك قريباً لتأكيد التفاصيل.',
+                    "WhatsApp opened to send your order. We'll reach out shortly to confirm.",
+                    'וואטסאפ נפתח לשליחת ההזמנה. ניצור איתך קשר בקרוב לאישור הפרטים.',
+                  )}
+            </p>
           </div>
 
-          <Link
-            to="/store"
-            style={{ display: 'inline-block', padding: '14px 40px', background: 'var(--brand)', color: 'white', textDecoration: 'none', borderRadius: 12, fontWeight: 800, fontSize: 16 }}
-          >
-            {t('shopAgainBtn')}
-          </Link>
+          <div className="diecut co-receipt">
+            <h2>{tr('ملخص طلبك', 'Your order summary', 'סיכום ההזמנה')}</h2>
+            {renderItems(o.items)}
+            <dl className="totals">
+              <div className="totals__row">
+                <dt>{t('subtotal')}</dt>
+                <dd>{formatPrice(o.subtotal)} {currency}</dd>
+              </div>
+              {o.discountAmt > 0 && (
+                <div className="totals__row totals__row--discount">
+                  <dt>{t('discountLabel')} ({o.appliedPromo?.pct}%)</dt>
+                  <dd>-{formatPrice(o.discountAmt)} {currency}</dd>
+                </div>
+              )}
+              <div className="totals__row">
+                <dt>{t('shippingLabel')}</dt>
+                <dd>{formatPrice(o.shipping)} {currency}</dd>
+              </div>
+              <div className="totals__row totals__row--total">
+                <dt>{t('totalLabel')}</dt>
+                <dd><Money value={o.total} currency={currency} /></dd>
+              </div>
+            </dl>
+            <p className="co-note">{vatNote}</p>
+            <p className="co-receipt__address">
+              <MapPin size={18} aria-hidden="true" />
+              <span><strong>{tr('عنوان التوصيل:', 'Delivery to:', 'כתובת למשלוח:')}</strong> {addressParts}</span>
+            </p>
+          </div>
+
+          <Link to="/store" className="btn btn--primary">{t('shopAgainBtn')}</Link>
         </div>
-      </div>
+      </section>
     );
   }
 
-  const inputStyle = (hasError) => ({
-    width: '100%', padding: '11px 14px', borderRadius: 10,
-    border: `2px solid ${hasError ? 'var(--brand)' : '#e5e7eb'}`,
-    fontFamily: 'Cairo, sans-serif', fontSize: 14, color: '#1a1a2e',
-    outline: 'none', boxSizing: 'border-box', background: 'white', transition: 'border-color 0.2s',
+  const a11y = (field) => ({
+    id: `co-${field}`,
+    name: field,
+    'aria-invalid': errors[field] ? true : undefined,
+    'aria-describedby': errors[field] ? `co-${field}-error` : undefined,
   });
 
   return (
-    <div style={{ maxWidth: 1100, margin: '0 auto', padding: '32px 20px' }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 28 }}>
-        <Link to="/cart" style={{ color: '#6b7280', textDecoration: 'none', fontSize: 14, fontWeight: 600 }}>{t('backToCartLink')}</Link>
-        <span style={{ color: '#d1d5db' }}>|</span>
-        <h1 style={{ fontWeight: 800, fontSize: 24, color: '#1a1a2e', margin: 0 }}>{t('checkoutTitle')}</h1>
-      </div>
+    <section className="section section--tight" aria-labelledby="checkout-title">
+      <div className="container">
+        <header className="co-head">
+          <Link to="/cart" className="textlink">{t('backToCartLink')}</Link>
+          <h1 id="checkout-title">{t('checkoutTitle')}</h1>
+        </header>
 
-      <form onSubmit={handleSubmit}>
-        <div style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr' : '1fr 360px', gap: 24, alignItems: 'start' }}>
+        <form className="co-layout" onSubmit={handleSubmit}>
+          <div className="co-form">
+            <p className="co-required">
+              {tr('الحقول المعلّمة بـ * مطلوبة', 'Fields marked * are required', 'שדות המסומנים ב־* הם חובה')}
+            </p>
 
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
+            <fieldset className="co-section">
+              <legend><h2 className="co-section__title">{t('personalInfoTitle')}</h2></legend>
+              <div className="co-grid">
+                <Field id="co-name" label={t('fullNameLabel')} required error={errors.name} full>
+                  <input
+                    className="co-input"
+                    {...a11y('name')}
+                    aria-required="true"
+                    autoComplete="name"
+                    value={form.name}
+                    onChange={e => update('name', e.target.value)}
+                    placeholder={t('namePlaceholder')}
+                  />
+                </Field>
+                <Field id="co-phone" label={t('phoneLabel')} required error={errors.phone} full>
+                  <input
+                    className="co-input"
+                    {...a11y('phone')}
+                    aria-required="true"
+                    type="tel"
+                    autoComplete="tel"
+                    value={form.phone}
+                    onChange={e => update('phone', e.target.value)}
+                    placeholder={t('phonePlaceholder')}
+                  />
+                </Field>
+              </div>
+            </fieldset>
 
-            {/* Personal Info */}
-            <div style={{ background: 'white', borderRadius: 20, padding: 24, boxShadow: '0 2px 12px rgba(0,0,0,0.07)' }}>
-              <h3 style={{ fontWeight: 800, fontSize: 17, color: '#1a1a2e', marginTop: 0, marginBottom: 20, paddingBottom: 12, borderBottom: '2px solid #f3f4f6' }}>
-                {t('personalInfoTitle')}
-              </h3>
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16 }}>
-                <div style={{ gridColumn: '1 / -1' }}>
-                  <Field label={t('fullNameLabel')} required error={errors.name}>
-                    <input value={form.name} onChange={e => update('name', e.target.value)} placeholder={t('namePlaceholder')} style={inputStyle(!!errors.name)} onFocus={e => { if (!errors.name) e.target.style.borderColor = 'var(--brand)'; }} onBlur={e => { if (!errors.name) e.target.style.borderColor = '#e5e7eb'; }} />
-                  </Field>
-                </div>
-                <div style={{ gridColumn: '1 / -1' }}>
-                  <Field label={t('phoneLabel')} required error={errors.phone}>
-                    <input value={form.phone} onChange={e => update('phone', e.target.value)} placeholder={t('phonePlaceholder')} type="tel" style={inputStyle(!!errors.phone)} onFocus={e => { if (!errors.phone) e.target.style.borderColor = 'var(--brand)'; }} onBlur={e => { if (!errors.phone) e.target.style.borderColor = '#e5e7eb'; }} />
-                  </Field>
+            <fieldset className="co-section">
+              <legend><h2 className="co-section__title">{t('addressTitle')}</h2></legend>
+              <div className="co-grid">
+                <Field id="co-city" label={t('cityLabel')} required error={errors.city}>
+                  <input
+                    className="co-input"
+                    {...a11y('city')}
+                    aria-required="true"
+                    autoComplete="address-level2"
+                    value={form.city}
+                    onChange={e => update('city', e.target.value)}
+                    placeholder={t('cityPlaceholder')}
+                  />
+                </Field>
+                <Field id="co-district" label={t('districtLabel')}>
+                  <input
+                    className="co-input"
+                    {...a11y('district')}
+                    value={form.district}
+                    onChange={e => update('district', e.target.value)}
+                    placeholder={t('districtPlaceholder')}
+                  />
+                </Field>
+                <Field id="co-street" label={t('streetLabel')} required error={errors.street}>
+                  <input
+                    className="co-input"
+                    {...a11y('street')}
+                    aria-required="true"
+                    autoComplete="address-line1"
+                    value={form.street}
+                    onChange={e => update('street', e.target.value)}
+                    placeholder={t('streetPlaceholder')}
+                  />
+                </Field>
+                <Field id="co-building" label={t('buildingLabel')}>
+                  <input
+                    className="co-input"
+                    {...a11y('building')}
+                    autoComplete="address-line2"
+                    value={form.building}
+                    onChange={e => update('building', e.target.value)}
+                    placeholder={t('buildingPlaceholder')}
+                  />
+                </Field>
+                <Field id="co-notes" label={t('notesLabel')} full>
+                  <textarea
+                    className="co-input co-input--area"
+                    {...a11y('notes')}
+                    rows={3}
+                    value={form.notes}
+                    onChange={e => update('notes', e.target.value)}
+                    placeholder={t('notesPlaceholder')}
+                  />
+                </Field>
+              </div>
+            </fieldset>
+
+            <section className="co-section" aria-labelledby="co-pay-title">
+              <h2 id="co-pay-title" className="co-section__title">{t('paymentTitle')}</h2>
+              <div className="co-pay">
+                <Banknote size={24} aria-hidden="true" />
+                <div>
+                  <strong>{t('pmCod')}</strong>
+                  <p>{t('pmCodDesc')}</p>
                 </div>
               </div>
-            </div>
+            </section>
 
-            {/* Address */}
-            <div style={{ background: 'white', borderRadius: 20, padding: 24, boxShadow: '0 2px 12px rgba(0,0,0,0.07)' }}>
-              <h3 style={{ fontWeight: 800, fontSize: 17, color: '#1a1a2e', marginTop: 0, marginBottom: 20, paddingBottom: 12, borderBottom: '2px solid #f3f4f6' }}>
-                {t('addressTitle')}
-              </h3>
-              <div style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr' : '1fr 1fr', gap: 16 }}>
-                <Field label={t('cityLabel')} required error={errors.city}>
-                  <input value={form.city} onChange={e => update('city', e.target.value)} placeholder={t('cityPlaceholder')} style={inputStyle(!!errors.city)} onFocus={e => { if (!errors.city) e.target.style.borderColor = 'var(--brand)'; }} onBlur={e => { if (!errors.city) e.target.style.borderColor = '#e5e7eb'; }} />
-                </Field>
-                <Field label={t('districtLabel')}>
-                  <input value={form.district} onChange={e => update('district', e.target.value)} placeholder={t('districtPlaceholder')} style={inputStyle(false)} onFocus={e => e.target.style.borderColor = 'var(--brand)'} onBlur={e => e.target.style.borderColor = '#e5e7eb'} />
-                </Field>
-                <Field label={t('streetLabel')} required error={errors.street}>
-                  <input value={form.street} onChange={e => update('street', e.target.value)} placeholder={t('streetPlaceholder')} style={inputStyle(!!errors.street)} onFocus={e => { if (!errors.street) e.target.style.borderColor = 'var(--brand)'; }} onBlur={e => { if (!errors.street) e.target.style.borderColor = '#e5e7eb'; }} />
-                </Field>
-                <Field label={t('buildingLabel')}>
-                  <input value={form.building} onChange={e => update('building', e.target.value)} placeholder={t('buildingPlaceholder')} style={inputStyle(false)} onFocus={e => e.target.style.borderColor = 'var(--brand)'} onBlur={e => e.target.style.borderColor = '#e5e7eb'} />
-                </Field>
-                <div style={{ gridColumn: '1 / -1' }}>
-                  <Field label={t('notesLabel')}>
-                    <textarea value={form.notes} onChange={e => update('notes', e.target.value)} placeholder={t('notesPlaceholder')} rows={3} style={{ ...inputStyle(false), resize: 'vertical', fontFamily: 'Cairo, sans-serif' }} onFocus={e => e.target.style.borderColor = 'var(--brand)'} onBlur={e => e.target.style.borderColor = '#e5e7eb'} />
-                  </Field>
+            <fieldset className="co-section">
+              <legend><h2 className="co-section__title">{t('discountLabel')}</h2></legend>
+              {appliedPromo ? (
+                <div className="co-promo-applied">
+                  <TicketPercent size={20} aria-hidden="true" />
+                  <span className="co-promo-applied__text">
+                    <strong>{appliedPromo.code}</strong> {appliedPromo.pct}% {tr('خصم', 'off', 'הנחה')}
+                  </span>
+                  <button type="button" className="btn btn--sm" onClick={removePromo}>
+                    <X size={16} aria-hidden="true" />
+                    {t('removePromoBtn')}
+                  </button>
                 </div>
-              </div>
-            </div>
-          </div>
-
-          {/* Order Summary */}
-          <div style={{ position: isMobile ? 'static' : 'sticky', top: 84 }}>
-            <div style={{ background: 'white', borderRadius: 20, padding: 24, boxShadow: '0 4px 20px rgba(0,0,0,0.08)' }}>
-              <h3 style={{ fontWeight: 800, fontSize: 18, color: '#1a1a2e', marginTop: 0, marginBottom: 20 }}>{t('orderSummaryTitle')}</h3>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 12, marginBottom: 20, maxHeight: 280, overflowY: 'auto' }}>
-                {items.map(item => (
-                  <div key={item.id} style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                    <div style={{ width: 44, height: 44, borderRadius: 10, flexShrink: 0, background: 'linear-gradient(135deg, var(--brand-soft), #fbf3df)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 22, overflow: 'hidden' }}>
-                      {item.imageUrl ? <img src={item.imageUrl} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} /> : item.emoji}
-                    </div>
-                    <div style={{ flex: 1, minWidth: 0 }}>
-                      <div style={{ fontSize: 12, fontWeight: 700, color: '#1a1a2e', lineHeight: 1.3 }} className="line-clamp-2">{item.name}</div>
-                      <div style={{ fontSize: 11, color: '#9ca3af' }}>× {item.quantity}</div>
-                    </div>
-                    <div style={{ fontWeight: 800, fontSize: 13, color: '#1a1a2e', flexShrink: 0 }}>{(item.price * item.quantity).toFixed(2)} {t('currency')}</div>
-                  </div>
-                ))}
-              </div>
-              {/* Promo code */}
-              <div style={{ borderTop: '2px solid #f3f4f6', paddingTop: 14, marginBottom: 4 }}>
-                <div style={{ fontSize: 13, fontWeight: 700, color: '#374151', marginBottom: 8 }}>{t('promoCodeLabel')}</div>
-                {appliedPromo ? (
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', background: '#f0fdf4', border: '2px solid #86efac', borderRadius: 10, padding: '8px 12px' }}>
-                    <span style={{ fontSize: 13, fontWeight: 700, color: '#16a34a' }}>
-                      🎟️ {appliedPromo.code} — {appliedPromo.pct}% {tr('خصم', 'off', 'הנחה')}
-                    </span>
-                    <button type="button" onClick={removePromo} style={{ background: 'none', border: 'none', color: '#6b7280', fontSize: 12, fontWeight: 700, cursor: 'pointer', fontFamily: 'Cairo, sans-serif', padding: '2px 6px' }}>
-                      {t('removePromoBtn')}
-                    </button>
-                  </div>
-                ) : (
-                  <div style={{ display: 'flex', gap: 6 }}>
+              ) : (
+                <div className="field">
+                  <label htmlFor="co-promo">{t('promoCodeLabel')}</label>
+                  <div className="co-promo">
                     <input
+                      id="co-promo"
+                      name="promo"
+                      className="co-input"
+                      autoComplete="off"
                       value={promoInput}
                       onChange={e => { setPromoInput(e.target.value); setPromoError(''); }}
                       onKeyDown={e => e.key === 'Enter' && (e.preventDefault(), applyPromo())}
                       placeholder={t('promoPlaceholder')}
-                      style={{ flex: 1, padding: '9px 12px', borderRadius: 9, border: `2px solid ${promoError ? 'var(--brand)' : '#e5e7eb'}`, fontFamily: 'Cairo, sans-serif', fontSize: 13, color: '#1a1a2e', outline: 'none', background: 'white' }}
-                      onFocus={e => { if (!promoError) e.target.style.borderColor = 'var(--brand)'; }}
-                      onBlur={e => { if (!promoError) e.target.style.borderColor = '#e5e7eb'; }}
+                      aria-invalid={promoError ? true : undefined}
+                      aria-describedby={promoError ? 'co-promo-error' : undefined}
                     />
-                    <button type="button" onClick={applyPromo} disabled={promoChecking} style={{ padding: '9px 14px', borderRadius: 9, border: 'none', background: promoChecking ? '#9ca3af' : '#1a1a2e', color: 'white', fontFamily: 'Cairo, sans-serif', fontWeight: 700, fontSize: 13, cursor: promoChecking ? 'wait' : 'pointer', flexShrink: 0 }}>
-                      {promoChecking ? '...' : t('applyPromoBtn')}
+                    <button type="button" className="btn btn--ink" onClick={applyPromo} disabled={promoChecking} aria-busy={promoChecking || undefined}>
+                      {promoChecking && <LoaderCircle className="co-spin" size={18} aria-hidden="true" />}
+                      {t('applyPromoBtn')}
                     </button>
                   </div>
-                )}
-                {promoError && <div style={{ fontSize: 12, color: 'var(--brand)', marginTop: 5, fontWeight: 600 }}>⚠ {promoError}</div>}
-              </div>
-
-              <div style={{ borderTop: '2px solid #f3f4f6', paddingTop: 16, display: 'flex', flexDirection: 'column', gap: 10 }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 14, color: '#6b7280' }}>
-                  <span>{t('subtotal')}</span>
-                  <span style={{ fontWeight: 700, color: '#1a1a2e' }}>{totalPrice.toFixed(2)} {t('currency')}</span>
                 </div>
-                {discountAmt > 0 && (
-                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 14, color: '#16a34a' }}>
-                    <span style={{ fontWeight: 600 }}>{t('discountLabel')} ({appliedPromo.pct}%)</span>
-                    <span style={{ fontWeight: 700 }}>-{discountAmt.toFixed(2)} {t('currency')}</span>
-                  </div>
-                )}
-                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 14, color: '#6b7280' }}>
-                  <span>{t('shippingLabel')}</span>
-                  <span style={{ fontWeight: 700, color: '#1a1a2e' }}>{shipping.toFixed(2)} {t('currency')}</span>
-                </div>
-                <div style={{ borderTop: '2px solid #f3f4f6', paddingTop: 12 }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 20, fontWeight: 800 }}>
-                    <span style={{ color: '#1a1a2e' }}>{t('totalLabel')}</span>
-                    <span style={{ color: 'var(--brand)' }}>{total.toFixed(2)} {t('currency')}</span>
-                  </div>
-                  <div style={{ fontSize: 11, color: '#9ca3af', marginTop: 4 }}>
-                    {tr('* السعر يشمل מע"מ', '* Price includes VAT', '* המחיר כולל מע״מ')}
-                  </div>
-                </div>
-              </div>
-              <button type="submit" style={{ width: '100%', marginTop: 20, padding: '14px 20px', background: '#25d366', color: 'white', border: 'none', borderRadius: 12, fontFamily: 'Cairo, sans-serif', fontWeight: 800, fontSize: 16, cursor: 'pointer', transition: 'background 0.2s' }}
-                onMouseEnter={e => e.currentTarget.style.background = '#1aab52'}
-                onMouseLeave={e => e.currentTarget.style.background = '#25d366'}
-              >
-                {t('confirmOrderBtn')}
-              </button>
-              <div style={{ marginTop: 16, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, color: '#9ca3af', fontSize: 12 }}>
-                <span>🔒</span><span>{t('secureInfo')}</span>
-              </div>
-            </div>
+              )}
+              {promoError && (
+                <p id="co-promo-error" className="field__error" role="alert">
+                  <CircleAlert size={16} aria-hidden="true" />
+                  <span>{promoError}</span>
+                </p>
+              )}
+            </fieldset>
           </div>
-        </div>
-      </form>
-    </div>
+
+          <aside className="diecut co-summary" aria-labelledby="co-summary-title">
+            <h2 id="co-summary-title">{t('orderSummaryTitle')}</h2>
+            {renderItems(items)}
+            <dl className="totals">
+              <div className="totals__row">
+                <dt>{t('subtotal')}</dt>
+                <dd>{formatPrice(totalPrice)} {currency}</dd>
+              </div>
+              {discountAmt > 0 && (
+                <div className="totals__row totals__row--discount">
+                  <dt>{t('discountLabel')} ({appliedPromo.pct}%)</dt>
+                  <dd>-{formatPrice(discountAmt)} {currency}</dd>
+                </div>
+              )}
+              <div className="totals__row">
+                <dt>{t('shippingLabel')}</dt>
+                <dd>{formatPrice(shipping)} {currency}</dd>
+              </div>
+              <div className="totals__row totals__row--total">
+                <dt>{t('totalLabel')}</dt>
+                <dd><Money value={total} currency={currency} /></dd>
+              </div>
+            </dl>
+            <p className="co-note">{vatNote}</p>
+            <button type="submit" className="btn btn--primary btn--block">{t('confirmOrderBtn')}</button>
+            <p className="co-secure">
+              <Lock size={16} aria-hidden="true" />
+              <span>{t('secureInfo')}</span>
+            </p>
+          </aside>
+        </form>
+      </div>
+    </section>
   );
 }

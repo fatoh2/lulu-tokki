@@ -1,6 +1,7 @@
-import { useState, useEffect } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { useState, useEffect, useRef } from 'react';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { collection, query, where, getDocs } from 'firebase/firestore';
+import { Package, Heart, LogOut, RotateCcw } from 'lucide-react';
 import { db } from '../firebase';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
@@ -8,7 +9,12 @@ import { useWishlist } from '../context/WishlistContext';
 import { useProducts } from '../context/ProductsContext';
 import { useCart } from '../context/CartContext';
 import ProductCard from '../components/ProductCard';
+import { formatPrice } from '../utils/categories';
 import toast from 'react-hot-toast';
+import '../styles/account.css';
+
+const TABS = ['history', 'wishlist'];
+const STATUS_TAG = { pending: '', confirmed: 'tag--rose', shipped: 'tag--rose', delivered: 'tag--ink', cancelled: 'tag--ink' };
 
 export default function Account() {
   const { user, logout } = useAuth();
@@ -17,8 +23,20 @@ export default function Account() {
   const { products } = useProducts();
   const { addItem, updateQty } = useCart();
   const navigate = useNavigate();
-  const [tab, setTab] = useState('history');
+  const [searchParams, setSearchParams] = useSearchParams();
   const [orders, setOrders] = useState([]);
+  const tabRefs = useRef({});
+
+  // the tab lives in the URL, so /account?tab=wishlist opens the wishlist
+  const tab = searchParams.get('tab') === 'wishlist' ? 'wishlist' : 'history';
+  const selectTab = (next) => {
+    setSearchParams(prev => {
+      const params = new URLSearchParams(prev);
+      if (next === 'history') params.delete('tab');
+      else params.set('tab', next);
+      return params;
+    }, { replace: true });
+  };
 
   useEffect(() => {
     let active = true;
@@ -41,16 +59,18 @@ export default function Account() {
 
   if (!user) {
     return (
-      <div style={{ maxWidth: 500, margin: '80px auto', textAlign: 'center', padding: '0 20px' }}>
-        <div style={{ fontSize: 72, marginBottom: 16 }}>👤</div>
-        <h2 style={{ fontWeight: 800, fontSize: 22, color: '#1a1a2e', marginBottom: 16 }}>{t('signIn')}</h2>
-        <div style={{ display: 'flex', gap: 12, justifyContent: 'center' }}>
-          <Link to="/login" style={{ display: 'inline-block', padding: '12px 28px', background: 'var(--brand)', color: 'white', borderRadius: 12, textDecoration: 'none', fontWeight: 800, fontSize: 15 }}>
-            {t('loginBtn')}
-          </Link>
-          <Link to="/signup" style={{ display: 'inline-block', padding: '12px 28px', background: 'white', color: '#374151', borderRadius: 12, textDecoration: 'none', fontWeight: 700, fontSize: 15, border: '2px solid #e5e7eb' }}>
-            {t('signUp')}
-          </Link>
+      <div className="container auth">
+        <div className="auth__card diecut">
+          <div className="auth__head">
+            <h1>{t('signIn')}</h1>
+            <p className="auth__sub">
+              {tr('سجّل الدخول لترى طلباتك ومفضلتك.', 'Sign in to see your orders and your wishlist.', 'התחברו כדי לראות את ההזמנות והמועדפים שלכם.')}
+            </p>
+          </div>
+          <div className="auth__actions">
+            <Link to="/login" className="btn btn--primary">{t('loginBtn')}</Link>
+            <Link to="/signup" className="btn">{t('signUp')}</Link>
+          </div>
         </div>
       </div>
     );
@@ -69,128 +89,171 @@ export default function Account() {
     });
     if (added > 0) {
       toast.success(
-        tr(`✅ تمت إضافة ${added} منتج للسلة!`, `✅ ${added} item${added > 1 ? 's' : ''} added to cart!`, `✅ ${added} מוצרים נוספו לעגלה!`),
-        { style: { fontFamily: 'Cairo, sans-serif', direction: isRTL ? 'rtl' : 'ltr', fontWeight: 600 } }
+        tr(`تمت إضافة ${added} منتج للسلة`, `${added} item${added > 1 ? 's' : ''} added to cart`, `${added} מוצרים נוספו לעגלה`)
       );
       navigate('/cart');
     } else {
       toast.error(
-        tr('المنتجات غير متاحة حالياً', 'Products are currently unavailable', 'המוצרים אינם זמינים כעת'),
-        { style: { fontFamily: 'Cairo, sans-serif', direction: isRTL ? 'rtl' : 'ltr' } }
+        tr('المنتجات غير متاحة حالياً', 'Products are currently unavailable', 'המוצרים אינם זמינים כעת')
       );
     }
   };
 
-  const tabStyle = (active) => ({
-    padding: '10px 22px', borderRadius: 10, fontFamily: 'Cairo, sans-serif', fontWeight: 700,
-    fontSize: 14, cursor: 'pointer', border: 'none', transition: 'all 0.2s',
-    background: active ? 'var(--brand)' : 'white',
-    color: active ? 'white' : '#6b7280',
-    boxShadow: active ? '0 2px 8px rgba(232,138,166,0.3)' : '0 1px 4px rgba(0,0,0,0.06)',
-  });
+  const statusLabel = (status) => ({
+    pending: tr('قيد الانتظار', 'Pending', 'ממתין'),
+    confirmed: tr('تم التأكيد', 'Confirmed', 'אושר'),
+    shipped: tr('تم الشحن', 'Shipped', 'נשלח'),
+    delivered: tr('تم التوصيل', 'Delivered', 'נמסר'),
+    cancelled: tr('ملغي', 'Cancelled', 'בוטל'),
+  })[status] || status;
+
+  // arrow keys move between tabs; in RTL the next tab sits to the left
+  const onTabKey = (e) => {
+    const i = TABS.indexOf(tab);
+    const forward = isRTL ? 'ArrowLeft' : 'ArrowRight';
+    const back = isRTL ? 'ArrowRight' : 'ArrowLeft';
+    let next = null;
+    if (e.key === forward) next = TABS[(i + 1) % TABS.length];
+    else if (e.key === back) next = TABS[(i - 1 + TABS.length) % TABS.length];
+    else if (e.key === 'Home') next = TABS[0];
+    else if (e.key === 'End') next = TABS[TABS.length - 1];
+    if (!next) return;
+    e.preventDefault();
+    selectTab(next);
+    tabRefs.current[next]?.focus();
+  };
+
+  const tabs = [
+    { key: 'history', label: t('orderHistoryTab'), count: orders.length, Icon: Package },
+    { key: 'wishlist', label: t('wishlistTab'), count: wishlist.length, Icon: Heart },
+  ];
 
   return (
-    <div style={{ maxWidth: 1100, margin: '0 auto', padding: '32px 20px' }}>
-
-      {/* Profile header */}
-      <div style={{ background: 'var(--card)', borderRadius: 20, padding: '24px 28px', marginBottom: 24, boxShadow: 'var(--shadow-md)', display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 16 }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
-          <div style={{ width: 54, height: 54, borderRadius: '50%', background: 'linear-gradient(135deg, var(--brand), var(--brand-blue))', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 22, color: 'white', fontWeight: 800, flexShrink: 0 }}>
-            {user.name.charAt(0).toUpperCase()}
-          </div>
-          <div>
-            <div style={{ fontWeight: 800, fontSize: 18, color: 'var(--text)' }}>{user.name}</div>
-            <div style={{ fontSize: 13, color: 'var(--muted)', direction: 'ltr' }}>{user.email}</div>
+    <div className="container account">
+      <header className="account__head">
+        <div className="account__who">
+          <span className="avatar account__avatar" aria-hidden="true">{user.name.charAt(0).toUpperCase()}</span>
+          <div className="account__id">
+            <h1>{t('myAccount')}</h1>
+            <p className="account__name">{user.name}</p>
+            <p className="account__email"><span dir="ltr">{user.email}</span></p>
           </div>
         </div>
-        <button
-          onClick={() => { logout(); navigate('/'); }}
-          style={{ padding: '9px 20px', border: '2px solid var(--border)', borderRadius: 10, background: 'var(--card)', color: 'var(--subtext)', fontFamily: 'Cairo, sans-serif', fontWeight: 700, fontSize: 14, cursor: 'pointer' }}
-          onMouseEnter={e => { e.currentTarget.style.borderColor = 'var(--brand)'; e.currentTarget.style.color = 'var(--brand)'; }}
-          onMouseLeave={e => { e.currentTarget.style.borderColor = 'var(--border)'; e.currentTarget.style.color = 'var(--subtext)'; }}
-        >
+        <button type="button" className="btn btn--sm" onClick={() => { logout(); navigate('/'); }}>
+          <LogOut size={18} aria-hidden="true" />
           {t('signOut')}
         </button>
-      </div>
+      </header>
 
-      {/* Tabs */}
-      <div style={{ display: 'flex', gap: 10, marginBottom: 24 }}>
-        <button style={tabStyle(tab === 'history')} onClick={() => setTab('history')}>
-          📦 {t('orderHistoryTab')} {orders.length > 0 && `(${orders.length})`}
-        </button>
-        <button style={tabStyle(tab === 'wishlist')} onClick={() => setTab('wishlist')}>
-          ❤️ {t('wishlistTab')} {wishlist.length > 0 && `(${wishlist.length})`}
-        </button>
+      <div className="chips account-tabs" role="tablist" aria-label={t('myAccount')} onKeyDown={onTabKey}>
+        {tabs.map(({ key, label, count, Icon }) => (
+          <button
+            key={key}
+            ref={el => { tabRefs.current[key] = el; }}
+            type="button"
+            role="tab"
+            id={`account-tab-${key}`}
+            className="chip"
+            aria-selected={tab === key}
+            aria-controls={`account-panel-${key}`}
+            tabIndex={tab === key ? 0 : -1}
+            onClick={() => selectTab(key)}
+          >
+            <Icon size={16} aria-hidden="true" />
+            {label}
+            {count > 0 && <span className="account-tabs__count">{count}</span>}
+          </button>
+        ))}
       </div>
 
       {/* Order history */}
-      {tab === 'history' && (
-        orders.length === 0 ? (
-          <div style={{ textAlign: 'center', padding: '64px 20px', background: 'var(--card)', borderRadius: 20, boxShadow: 'var(--shadow-md)' }}>
-            <div style={{ fontSize: 64, marginBottom: 16 }}>📦</div>
-            <h3 style={{ fontWeight: 800, fontSize: 20, color: 'var(--text)', margin: '0 0 8px' }}>{t('emptyHistoryMsg')}</h3>
-            <Link to="/store" style={{ display: 'inline-block', marginTop: 20, padding: '12px 28px', background: 'var(--brand)', color: 'white', borderRadius: 12, textDecoration: 'none', fontWeight: 800, fontSize: 14 }}>
-              {t('browseStore')}
-            </Link>
+      <section
+        role="tabpanel"
+        id="account-panel-history"
+        aria-labelledby="account-tab-history"
+        className="account-panel"
+        tabIndex={0}
+        hidden={tab !== 'history'}
+      >
+        {orders.length === 0 ? (
+          <div className="account-empty diecut">
+            <h2>{t('emptyHistoryMsg')}</h2>
+            <p>{tr('عندما تطلب من المتجر ستظهر طلباتك هنا.', 'When you order from the store, your orders show up here.', 'כשתזמינו מהחנות, ההזמנות שלכם יופיעו כאן.')}</p>
+            <Link to="/store" className="btn btn--primary">{t('browseStore')}</Link>
           </div>
         ) : (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-            {orders.map(order => (
-              <div key={order.id} style={{ background: 'var(--card)', borderRadius: 20, padding: 24, boxShadow: 'var(--shadow-md)' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 16, flexWrap: 'wrap', gap: 8 }}>
-                  <div>
-                    <div style={{ fontSize: 13, color: 'var(--text)', fontWeight: 700, marginBottom: 2 }}>
-                      {t('orderDateLabel')}: {new Date(order.date).toLocaleDateString(tr('ar-IL', 'en-IL', 'he-IL'), { year: 'numeric', month: 'long', day: 'numeric' })}
+          <ul className="orders">
+            {orders.map(order => {
+              const status = order.status || 'pending';
+              return (
+                <li key={order.id} className="order diecut">
+                  <div className="order__head">
+                    <div>
+                      <span className="order__label">{t('orderDateLabel')}</span>
+                      <h2 className="order__date">
+                        {new Date(order.date).toLocaleDateString(tr('ar-IL', 'en-IL', 'he-IL'), { year: 'numeric', month: 'long', day: 'numeric' })}
+                      </h2>
+                      <p className="order__meta"><span dir="ltr">#{order.id}</span></p>
+                      <p className="order__meta">{t('orderSentWhatsapp')}</p>
                     </div>
-                    <div style={{ fontSize: 11, color: 'var(--muted)', direction: 'ltr' }}>#{order.id}</div>
+                    <span className={`tag ${STATUS_TAG[status] ?? ''}`}>{statusLabel(status)}</span>
                   </div>
-                  <div style={{ background: '#f0fdf4', color: '#16a34a', padding: '4px 12px', borderRadius: 8, fontSize: 12, fontWeight: 700 }}>
-                    📲 {t('orderSentWhatsapp')}
+
+                  <ul className="order__items">
+                    {order.items.map((item, i) => (
+                      <li key={`${item.id}-${i}`} className="order__item">
+                        <span className="line__thumb">
+                          {item.imageUrl
+                            ? <img src={item.imageUrl} alt="" loading="lazy" decoding="async" />
+                            : <span aria-hidden="true">{item.emoji}</span>}
+                        </span>
+                        <span className="order__info">
+                          <span className="order__name">{item.name}</span>
+                          <span className="order__qty">× {item.quantity}</span>
+                        </span>
+                        <span className="price order__line">{formatPrice(item.price * item.quantity)}<small>{t('currency')}</small></span>
+                      </li>
+                    ))}
+                  </ul>
+
+                  <div className="order__foot">
+                    <p className="order__total">
+                      <span>{t('totalLabel')}</span>
+                      <span className="price">{formatPrice(order.total)}<small>{t('currency')}</small></span>
+                    </p>
+                    <button type="button" className="btn btn--sm" onClick={() => handleReorder(order)}>
+                      <RotateCcw size={16} aria-hidden="true" />
+                      {tr('إعادة الطلب', 'Reorder', 'הזמנה חוזרת')}
+                    </button>
                   </div>
-                </div>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 16 }}>
-                  {order.items.map(item => (
-                    <div key={item.id} style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-                      <span style={{ fontSize: 22, flexShrink: 0 }}>{item.emoji}</span>
-                      <span style={{ fontSize: 14, color: 'var(--text)', flex: 1 }}>{item.name}</span>
-                      <span style={{ fontSize: 12, color: 'var(--muted)' }}>× {item.quantity}</span>
-                      <span style={{ fontWeight: 700, fontSize: 14, color: 'var(--text)', flexShrink: 0 }}>{(item.price * item.quantity).toFixed(2)} {t('currency')}</span>
-                    </div>
-                  ))}
-                </div>
-                <div style={{ borderTop: '2px solid var(--border)', paddingTop: 12, display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}>
-                  <span style={{ fontWeight: 800, fontSize: 16, color: 'var(--brand)' }}>{t('totalLabel')}: {order.total.toFixed(2)} {t('currency')}</span>
-                  <button
-                    onClick={() => handleReorder(order)}
-                    style={{ padding: '8px 20px', borderRadius: 10, border: '2px solid var(--brand)', background: 'white', color: 'var(--brand)', fontFamily: 'Cairo, sans-serif', fontWeight: 700, fontSize: 14, cursor: 'pointer', transition: 'all 0.2s' }}
-                    onMouseEnter={e => { e.currentTarget.style.background = 'var(--brand)'; e.currentTarget.style.color = 'white'; }}
-                    onMouseLeave={e => { e.currentTarget.style.background = 'var(--card)'; e.currentTarget.style.color = 'var(--brand)'; }}
-                  >
-                    {tr('🔄 إعادة الطلب', '🔄 Reorder', '🔄 הזמנה חוזרת')}
-                  </button>
-                </div>
-              </div>
-            ))}
-          </div>
-        )
-      )}
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </section>
 
       {/* Wishlist */}
-      {tab === 'wishlist' && (
-        wishlistProducts.length === 0 ? (
-          <div style={{ textAlign: 'center', padding: '64px 20px', background: 'var(--card)', borderRadius: 20, boxShadow: 'var(--shadow-md)' }}>
-            <div style={{ fontSize: 64, marginBottom: 16 }}>❤️</div>
-            <h3 style={{ fontWeight: 800, fontSize: 20, color: 'var(--text)', margin: '0 0 8px' }}>{t('emptyWishlistMsg')}</h3>
-            <Link to="/store" style={{ display: 'inline-block', marginTop: 20, padding: '12px 28px', background: 'var(--brand)', color: 'white', borderRadius: 12, textDecoration: 'none', fontWeight: 800, fontSize: 14 }}>
-              {t('browseStore')}
-            </Link>
+      <section
+        role="tabpanel"
+        id="account-panel-wishlist"
+        aria-labelledby="account-tab-wishlist"
+        className="account-panel"
+        tabIndex={0}
+        hidden={tab !== 'wishlist'}
+      >
+        {wishlistProducts.length === 0 ? (
+          <div className="account-empty diecut">
+            <h2>{t('emptyWishlistMsg')}</h2>
+            <p>{tr('اضغط على القلب في أي منتج لتحفظه هنا.', 'Tap the heart on any product to save it here.', 'הקישו על הלב בכל מוצר כדי לשמור אותו כאן.')}</p>
+            <Link to="/store" className="btn btn--primary">{t('browseStore')}</Link>
           </div>
         ) : (
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(230px, 1fr))', gap: 20 }}>
-            {wishlistProducts.map(p => <ProductCard key={p.id} product={p} />)}
+          <div className="grid-products">
+            {wishlistProducts.map((p, i) => <ProductCard key={p.id} product={p} index={i} />)}
           </div>
-        )
-      )}
+        )}
+      </section>
     </div>
   );
 }

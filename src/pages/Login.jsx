@@ -1,18 +1,21 @@
 import { useState } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
+import { Eye, EyeOff, CircleAlert } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
 import Logo from '../components/Logo';
+import '../styles/account.css';
 
 export default function Login() {
   const { login } = useAuth();
-  const { t } = useLanguage();
+  const { t, tr } = useLanguage();
   const navigate = useNavigate();
   const location = useLocation();
   const from = location.state?.from || '/';
 
   const [form, setForm] = useState({ email: '', password: '' });
   const [error, setError] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -24,61 +27,62 @@ export default function Login() {
     }
   };
 
-  const inputStyle = {
-    width: '100%', padding: '11px 14px', borderRadius: 10,
-    border: '2px solid #e5e7eb', fontFamily: 'Cairo, sans-serif',
-    fontSize: 14, color: '#1a1a2e', outline: 'none', boxSizing: 'border-box', background: 'white',
-  };
+  const describedBy = error ? 'login-error' : undefined;
 
   return (
-    <div style={{ maxWidth: 440, margin: '60px auto', padding: '0 20px' }}>
-      <div style={{ background: 'white', borderRadius: 24, padding: 40, boxShadow: '0 8px 40px rgba(0,0,0,0.1)' }}>
-        <div style={{ textAlign: 'center', marginBottom: 32 }}>
-          <div style={{ marginBottom: 12, display: 'flex', justifyContent: 'center' }}>
-            <Logo size={72} />
-          </div>
-          <h1 style={{ fontWeight: 800, fontSize: 24, color: '#1a1a2e', margin: '0 0 6px' }}>{t('signIn')}</h1>
-          <p style={{ color: '#6b7280', fontSize: 14, margin: 0 }}>{t('storeName')}</p>
+    <div className="container auth">
+      <div className="auth__card diecut">
+        <div className="auth__head">
+          <Logo size={72} />
+          <h1>{t('signIn')}</h1>
         </div>
 
         {error && (
-          <div style={{ background: 'var(--brand-soft)', border: '1px solid #fecdd3', borderRadius: 10, padding: '10px 14px', color: 'var(--brand)', fontSize: 13, fontWeight: 600, marginBottom: 20 }}>
-            ⚠ {error}
-          </div>
+          <p id="login-error" className="auth__alert" role="alert">
+            <CircleAlert size={18} aria-hidden="true" />
+            {error}
+          </p>
         )}
 
-        <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-          <div>
-            <label style={{ display: 'block', fontWeight: 700, fontSize: 14, color: '#374151', marginBottom: 6 }}>{t('emailLabel')}</label>
+        <form onSubmit={handleSubmit} className="auth__form">
+          <div className="field">
+            <label htmlFor="login-email">{t('emailLabel')}</label>
             <input
-              type="email" value={form.email} required
+              id="login-email" name="email" type="email" autoComplete="email" dir="ltr"
+              className="input" value={form.email} required
+              aria-invalid={error ? true : undefined} aria-describedby={describedBy}
               onChange={e => { setForm(f => ({ ...f, email: e.target.value })); setError(''); }}
-              placeholder={t('emailPlaceholder')} style={inputStyle}
-              onFocus={e => e.target.style.borderColor = 'var(--brand)'}
-              onBlur={e => e.target.style.borderColor = '#e5e7eb'}
+              placeholder={t('emailPlaceholder')}
             />
           </div>
-          <div>
-            <label style={{ display: 'block', fontWeight: 700, fontSize: 14, color: '#374151', marginBottom: 6 }}>{t('passwordLabel')}</label>
-            <input
-              type="password" value={form.password} required
-              onChange={e => { setForm(f => ({ ...f, password: e.target.value })); setError(''); }}
-              style={inputStyle}
-              onFocus={e => e.target.style.borderColor = 'var(--brand)'}
-              onBlur={e => e.target.style.borderColor = '#e5e7eb'}
-            />
+          <div className="field">
+            <label htmlFor="login-password">{t('passwordLabel')}</label>
+            <div className="field__control">
+              <input
+                id="login-password" name="password" type={showPassword ? 'text' : 'password'} autoComplete="current-password"
+                className="input" value={form.password} required
+                aria-invalid={error ? true : undefined} aria-describedby={describedBy}
+                onChange={e => { setForm(f => ({ ...f, password: e.target.value })); setError(''); }}
+              />
+              <button
+                type="button"
+                className="icon-btn field__toggle"
+                aria-pressed={showPassword}
+                aria-label={tr('إظهار كلمة المرور', 'Show password', 'הצגת הסיסמה')}
+                onClick={() => setShowPassword(s => !s)}
+              >
+                {showPassword ? <EyeOff size={20} aria-hidden="true" /> : <Eye size={20} aria-hidden="true" />}
+              </button>
+            </div>
           </div>
-          <button type="submit" style={{ padding: '13px 20px', background: 'var(--brand)', color: 'white', border: 'none', borderRadius: 12, fontFamily: 'Cairo, sans-serif', fontWeight: 800, fontSize: 16, cursor: 'pointer', marginTop: 4, transition: 'background 0.2s' }}
-            onMouseEnter={e => e.currentTarget.style.background = 'var(--brand-dark)'}
-            onMouseLeave={e => e.currentTarget.style.background = 'var(--brand)'}
-          >
+          <button type="submit" className="btn btn--primary btn--block">
             {t('loginBtn')}
           </button>
         </form>
 
-        <p style={{ textAlign: 'center', marginTop: 24, fontSize: 14, color: '#6b7280', margin: '24px 0 0' }}>
+        <p className="auth__switch">
           {t('noAccount')}{' '}
-          <Link to="/signup" style={{ color: 'var(--brand)', fontWeight: 700, textDecoration: 'none' }}>{t('signUp')}</Link>
+          <Link to="/signup" className="textlink">{t('signUp')}</Link>
         </p>
       </div>
     </div>

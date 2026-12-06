@@ -1,5 +1,6 @@
 import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { useEffect, useState, lazy, Suspense } from 'react';
+import { ArrowUp } from 'lucide-react';
 
 function ScrollToTop() {
   const { pathname } = useLocation();
@@ -10,24 +11,18 @@ function ScrollToTop() {
 function BackToTop() {
   const [visible, setVisible] = useState(false);
   useEffect(() => {
-    const onScroll = () => setVisible(window.scrollY > 300);
-    window.addEventListener('scroll', onScroll);
+    const onScroll = () => setVisible(window.scrollY > 600);
+    window.addEventListener('scroll', onScroll, { passive: true });
     return () => window.removeEventListener('scroll', onScroll);
   }, []);
   return (
     <button
-      onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
-      style={{
-        position: 'fixed', bottom: 28, left: 28, zIndex: 1000,
-        width: 44, height: 44, borderRadius: '50%',
-        background: 'var(--brand)', color: 'white', border: 'none',
-        fontSize: 20, cursor: 'pointer', boxShadow: '0 4px 16px rgba(232,138,166,0.4)',
-        opacity: visible ? 1 : 0, pointerEvents: visible ? 'auto' : 'none',
-        transition: 'opacity 0.25s',
-        display: 'flex', alignItems: 'center', justifyContent: 'center',
-      }}
+      type="button"
+      className={`icon-btn icon-btn--raised to-top${visible ? ' is-shown' : ''}`}
+      onClick={() => window.scrollTo({ top: 0, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })}
       aria-label="Back to top"
-    >↑</button>
+      tabIndex={visible ? 0 : -1}
+    ><ArrowUp size={20} aria-hidden="true" /></button>
   );
 }
 
@@ -44,6 +39,8 @@ import Footer from './components/Footer';
 import InstallBanner from './components/InstallBanner';
 import Logo from './components/Logo';
 import Home from './pages/Home';
+import CartDrawer from './components/CartDrawer';
+import QuickView from './components/QuickView';
 
 // Route components are code-split — each loads as its own chunk on demand.
 const Catalog = lazy(() => import('./pages/Catalog'));
@@ -61,7 +58,7 @@ const Accessibility = lazy(() => import('./pages/Accessibility'));
 
 function PageLoader() {
   return (
-    <div style={{ minHeight: '60vh', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 24 }}>
+    <div className="page-loader">
       <Logo size={120} />
       <div className="spinner" />
     </div>
@@ -84,7 +81,7 @@ function AdminRoute({ children }) {
 function AppInner() {
   const { loading } = useAuth();
   if (loading) return (
-    <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 24 }}>
+    <div className="page-loader" style={{ minHeight: '100dvh' }}>
       <Logo size={140} />
       <div className="spinner" />
     </div>
@@ -93,9 +90,9 @@ function AppInner() {
     <>
       <ScrollToTop />
       <BackToTop />
-      <Toaster position="bottom-center" />
+      <Toaster position="bottom-center" toastOptions={{ style: { background: 'var(--color-ink)', color: 'var(--color-paper)', fontFamily: 'var(--font-body)', borderRadius: 'var(--radius-card)' } }} />
       <Navbar />
-      <main style={{ flex: 1, background: 'var(--bg)' }}>
+      <main id="main" tabIndex={-1}>
         <Suspense fallback={<PageLoader />}>
           <Routes>
             <Route path="/" element={<Home />} />
@@ -115,6 +112,8 @@ function AppInner() {
         </Suspense>
       </main>
       <Footer />
+      <CartDrawer />
+      <QuickView />
       <InstallBanner />
     </>
   );

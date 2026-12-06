@@ -1,0 +1,21 @@
+/* The install sticker: a die-cut panel pinned to the bottom of the phone screen. */
+
+.install { position: fixed; inset-inline: var(--space-md); inset-block-end: max(var(--space-md), env(safe-area-inset-bottom)); z-index: var(--z-sticky-nav); max-inline-size: 28rem; margin-inline: auto; display: grid; gap: var(--space-md); padding: var(--space-md); color: var(--color-ink); animation: install-in var(--dur-long) var(--ease-out) both; }
+/* the home page's buy bar is 72px tall (a 48px button and 12px above and below it): sit on top of it so both stay usable */
+body:has(.buybar.is-shown) .install { inset-block-end: calc(max(var(--space-md), env(safe-area-inset-bottom)) + var(--space-2xl) + var(--space-xs)); }
+
+.install__head { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: var(--space-sm); }
+.install__icon { width: 56px; height: 56px; border-radius: var(--space-sm); }
+.install__text { font-weight: 600; line-height: 1.4; }
+.install__close { align-self: start; margin-block-start: calc(-1 * var(--space-2xs)); margin-inline-end: calc(-1 * var(--space-2xs)); }
+.install__close:active { background: var(--color-paper-2); }
+.install .btn--primary:disabled { background: var(--color-muted); color: var(--color-paper-3); cursor: not-allowed; }
+
+.install__help { padding: var(--space-sm) var(--space-md); border-radius: var(--space-sm); background: var(--color-paper-2); color: var(--color-ink-2); font-size: var(--text-sm); line-height: 1.6; }
+.install__help-title { margin-block-end: var(--space-xs); color: var(--color-ink); font-weight: 600; }
+.install__help ol { margin: 0; padding-inline-start: var(--space-lg); display: grid; gap: var(--space-2xs); }
+.install__help strong { color: var(--color-ink); font-weight: 600; }
+.install__help svg { display: inline-block; vertical-align: text-bottom; color: var(--color-accent); }
+
+@keyframes install-in { from { opacity: 0; transform: translateY(var(--space-md)); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .install { animation: none; } }

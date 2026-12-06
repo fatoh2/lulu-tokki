@@ -1,20 +1,26 @@
 import { useState, useMemo } from 'react';
-import { useLocation } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
+import { Search, X, SlidersHorizontal, ChevronDown, Star, RotateCcw } from 'lucide-react';
 import { useProducts } from '../context/ProductsContext';
 import { useLanguage } from '../context/LanguageContext';
 import ProductCard from '../components/ProductCard';
 import Pagination from '../components/Pagination';
-import CategoryIcon from '../components/CategoryIcon';
+import '../styles/catalog.css';
 
 const CATEGORIES = ['الكل', 'رامن', 'رقائق', 'حلوى', 'مشروبات', 'بسكويت', 'كاندي', 'مجّات'];
 const PAGE_SIZE = 20;
 
 export default function Catalog() {
-  const { products } = useProducts();
-  const { t, tr, isRTL } = useLanguage();
+  const { products, loading } = useProducts();
+  const { t, tr } = useLanguage();
   const location = useLocation();
 
-  const [search, setSearch] = useState('');
+  const [search, setSearch] = useState(() => new URLSearchParams(location.search).get('q') || '');
+  const [prevQuery, setPrevQuery] = useState(location.search);
+  if (location.search !== prevQuery) {
+    setPrevQuery(location.search);
+    setSearch(new URLSearchParams(location.search).get('q') || '');
+  }
   const [category, setCategory] = useState(location.state?.category || 'الكل');
   const [maxPrice, setMaxPrice] = useState(null);
   const [onlyInStock, setOnlyInStock] = useState(false);
@@ -93,175 +99,173 @@ export default function Catalog() {
     setMinRating(0);
   };
 
+  const goToPage = (p) => {
+    setPage(p);
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    window.scrollTo({ top: 0, behavior: reduce ? 'auto' : 'smooth' });
+  };
+
   return (
-    <div style={{ maxWidth: 1200, margin: '0 auto', padding: '24px 20px' }}>
+    <div className="container store-page">
 
-      {/* Hero */}
-      <section className="catalog-hero">
-        <div className="catalog-hero__copy">
-          <div className="catalog-hero__eyebrow">
-            <span className="catalog-hero__eyebrow-line" />
-            {t('catalogHeroBadge')}
-          </div>
-          <h1 className="catalog-hero__title">{t('catalogHeroTitle')}</h1>
-          <div className="catalog-hero__meta">
-            <span className="catalog-hero__count">{products.length}+</span>
-            <span>{tr('نكهة ومنتج مميز', 'curated flavours & products', 'טעמים ומוצרים נבחרים')}</span>
-            <span className="catalog-hero__meta-dot" />
-            <span>{tr('توصيل حتى باب البيت', 'delivered to your door', 'משלוח עד הבית')}</span>
-          </div>
-        </div>
-
-        <div className="catalog-hero__showcase" aria-hidden="true">
-          <div className="catalog-hero__monogram">LT</div>
-          <div className="catalog-hero__seal">
-            <span>CURATED</span>
-            <img src="/logo-nobg.png" alt="" />
-            <span>WORLD FLAVOURS</span>
-          </div>
-          <span className="catalog-hero__snack catalog-hero__snack--one"><CategoryIcon type="ramen" size={25} /></span>
-          <span className="catalog-hero__snack catalog-hero__snack--two"><CategoryIcon type="candy" size={25} /></span>
-          <span className="catalog-hero__snack catalog-hero__snack--three"><CategoryIcon type="drinks" size={25} /></span>
-        </div>
-
-        <div className="catalog-hero__edition" aria-hidden="true">LULU TOKKI · EST. 2026</div>
-      </section>
+      {/* Head */}
+      <header className="section-head store-head">
+        <h1>{t('catalogHeroTitle')}</h1>
+        <p className="lead">
+          {tr(
+            'ابحث بالاسم أو العلامة التجارية، واختر الفئة، ورتّب كما تحب.',
+            'Search by name or brand, pick a category and sort the way you like.',
+            'חפשו לפי שם או מותג, בחרו קטגוריה ומיינו כרצונכם.'
+          )}
+        </p>
+      </header>
 
       {/* Search */}
-      <div style={{ position: 'relative', marginBottom: 20 }}>
-        <span style={{ position: 'absolute', [isRTL ? 'right' : 'left']: 16, top: '50%', transform: 'translateY(-50%)', fontSize: 18, pointerEvents: 'none' }}>🔍</span>
-        <input
-          type="text"
-          placeholder={t('searchPlaceholder')}
-          value={search}
-          onChange={e => setSearch(e.target.value)}
-          style={{ width: '100%', padding: isRTL ? '14px 50px 14px 20px' : '14px 20px 14px 50px', borderRadius: 12, border: '2px solid var(--border)', background: 'var(--card)', color: 'var(--text)', fontSize: 15, fontFamily: 'Cairo, sans-serif', outline: 'none', boxSizing: 'border-box' }}
-          onFocus={e => e.target.style.borderColor = 'var(--brand)'}
-          onBlur={e => e.target.style.borderColor = 'var(--border)'}
-        />
-        {search && (
-          <button onClick={() => setSearch('')} style={{ position: 'absolute', [isRTL ? 'left' : 'right']: 16, top: '50%', transform: 'translateY(-50%)', background: 'none', border: 'none', fontSize: 18, cursor: 'pointer', color: '#9ca3af' }}>×</button>
-        )}
+      <div className="search store-search" role="search">
+        <label htmlFor="catalog-search" className="visually-hidden">{tr('ابحث في المتجر', 'Search the store', 'חיפוש בחנות')}</label>
+        <div className="search__field">
+          <Search size={20} aria-hidden="true" />
+          <input
+            id="catalog-search"
+            type="search"
+            placeholder={t('searchPlaceholder')}
+            value={search}
+            onChange={e => setSearch(e.target.value)}
+            autoComplete="off"
+          />
+          {search && (
+            <button type="button" className="icon-btn" onClick={() => setSearch('')} aria-label={tr('مسح البحث', 'Clear search', 'ניקוי החיפוש')}>
+              <X size={20} aria-hidden="true" />
+            </button>
+          )}
+        </div>
       </div>
 
-      {/* Category Pills */}
-      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 20 }}>
+      {/* Category chips */}
+      <div className="chips store-cats" role="group" aria-label={tr('الفئات', 'Categories', 'קטגוריות')}>
         {CATEGORIES.map(cat => (
-          <button key={cat} onClick={() => setCategory(cat)} style={{
-            padding: '8px 18px', borderRadius: 24, border: '2px solid',
-            borderColor: category === cat ? 'var(--brand)' : 'var(--border)',
-            background: category === cat ? 'var(--brand)' : 'var(--card)',
-            color: category === cat ? 'white' : 'var(--text)',
-            fontFamily: 'Cairo, sans-serif', fontWeight: 700, fontSize: 14, cursor: 'pointer',
-          }}>{catLabel(cat)}</button>
+          <button key={cat} type="button" className="chip" aria-pressed={category === cat} onClick={() => setCategory(cat)}>
+            {catLabel(cat)}
+          </button>
         ))}
       </div>
 
       {/* Toolbar */}
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 20, flexWrap: 'wrap', gap: 10 }}>
-        <div style={{ color: 'var(--subtext)', fontSize: 14, fontWeight: 600 }}>
+      <div className="store-toolbar">
+        <p className="store-count" aria-live="polite">
           {filtered.length === 0 ? t('noResultsTitle') : (
             <>
-              <span style={{ color: 'var(--text)', fontWeight: 800 }}>{filtered.length}</span> {t('productsLabel')}
+              <span><strong>{filtered.length}</strong> {t('productsLabel')}</span>
               {totalPages > 1 && (
-                <span style={{ [isRTL ? 'marginRight' : 'marginLeft']: 8, color: '#9ca3af' }}>
-                  — {t('pageLabel')} {page} {t('ofLabel')} {totalPages}
-                </span>
+                <span className="store-count__page">{t('pageLabel')} {page} {t('ofLabel')} {totalPages}</span>
               )}
             </>
           )}
-        </div>
-        <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
+        </p>
+        <div className="store-tools">
           <button
+            type="button"
+            className="btn btn--sm"
             onClick={() => setFiltersOpen(!filtersOpen)}
-            style={{
-              display: 'flex', alignItems: 'center', gap: 8, padding: '8px 16px', borderRadius: 10,
-              border: '2px solid', borderColor: activeFiltersCount > 0 ? 'var(--brand)' : '#e5e7eb',
-              background: activeFiltersCount > 0 ? 'var(--brand-soft)' : 'white',
-              color: activeFiltersCount > 0 ? 'var(--brand)' : '#374151',
-              fontFamily: 'Cairo, sans-serif', fontWeight: 700, fontSize: 14, cursor: 'pointer',
-            }}
+            aria-expanded={filtersOpen}
+            aria-controls="catalog-filters"
           >
-            <span>{t('filterBtn')}</span>
-            {activeFiltersCount > 0 && (
-              <span style={{ background: 'var(--brand)', color: 'white', borderRadius: '50%', width: 20, height: 20, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 11, fontWeight: 800 }}>
-                {activeFiltersCount}
-              </span>
-            )}
+            <SlidersHorizontal size={18} aria-hidden="true" />
+            {t('filterBtn')}
+            {activeFiltersCount > 0 && <span className="store-badge">{activeFiltersCount}</span>}
           </button>
-          <select value={sort} onChange={e => setSort(e.target.value)} style={{ padding: '8px 16px', borderRadius: 10, border: '2px solid var(--border)', fontFamily: 'Cairo, sans-serif', fontWeight: 600, fontSize: 14, cursor: 'pointer', background: 'var(--card)', color: 'var(--text)', outline: 'none' }}>
-            {sortOptions.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
-          </select>
+          <div className="store-sort">
+            <label htmlFor="catalog-sort">{tr('ترتيب حسب', 'Sort by', 'מיון לפי')}</label>
+            <div className="store-sort__field">
+              <select id="catalog-sort" value={sort} onChange={e => setSort(e.target.value)}>
+                {sortOptions.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
+              </select>
+              <ChevronDown size={18} aria-hidden="true" />
+            </div>
+          </div>
         </div>
       </div>
 
-      {/* Filter Panel */}
-      {filtersOpen && (
-        <div style={{ background: 'var(--card)', borderRadius: 16, padding: 24, marginBottom: 24, border: '2px solid var(--brand)', boxShadow: '0 4px 20px rgba(232,138,166,0.1)' }}>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 24 }}>
-            <div>
-              <label style={{ fontWeight: 700, fontSize: 14, color: 'var(--text)', display: 'block', marginBottom: 10 }}>
-                {t('maxPriceLabel')}: <span style={{ color: 'var(--brand)' }}>{effectiveMax} {t('currency')}</span>
-              </label>
-              <input type="range" min={5} max={maxPriceInData} step={0.5}
-                value={effectiveMax}
-                onChange={e => setMaxPrice(Number(e.target.value))}
-                style={{ width: '100%' }}
-              />
-              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, color: '#9ca3af', marginTop: 4 }}>
-                <span>5 {t('currency')}</span><span>{maxPriceInData} {t('currency')}</span>
-              </div>
-            </div>
-            <div>
-              <label style={{ fontWeight: 700, fontSize: 14, color: '#374151', display: 'block', marginBottom: 10 }}>{t('minRatingLabel')}</label>
-              <div style={{ display: 'flex', gap: 8 }}>
-                {[0, 3, 3.5, 4, 4.5].map(r => (
-                  <button key={r} onClick={() => setMinRating(r)} style={{
-                    padding: '6px 12px', borderRadius: 8, border: '2px solid',
-                    borderColor: minRating === r ? '#f59e0b' : '#e5e7eb',
-                    background: minRating === r ? '#fffbeb' : 'white',
-                    color: minRating === r ? '#d97706' : '#6b7280',
-                    fontFamily: 'Cairo, sans-serif', fontWeight: 700, fontSize: 13, cursor: 'pointer',
-                  }}>{r === 0 ? t('catAll') : `${r}★`}</button>
-                ))}
-              </div>
-            </div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-              <label style={{ display: 'flex', alignItems: 'center', gap: 10, cursor: 'pointer' }}>
-                <div onClick={() => setOnlyInStock(!onlyInStock)} style={{ width: 48, height: 26, borderRadius: 13, cursor: 'pointer', background: onlyInStock ? 'var(--brand)' : '#d1d5db', position: 'relative', transition: 'background 0.2s', flexShrink: 0 }}>
-                  <div style={{ width: 20, height: 20, borderRadius: '50%', background: 'white', position: 'absolute', top: 3, transition: 'right 0.2s', right: onlyInStock ? 4 : 24, boxShadow: '0 1px 4px rgba(0,0,0,0.2)' }} />
-                </div>
-                <span style={{ fontWeight: 700, fontSize: 14, color: '#374151' }}>{t('inStockOnly')}</span>
-              </label>
+      {/* Filter panel */}
+      <div id="catalog-filters" className="store-filters" hidden={!filtersOpen}>
+        <div className="store-filters__grid">
+          <div className="store-field">
+            <label htmlFor="catalog-price" className="store-field__label">
+              {t('maxPriceLabel')}: <span className="store-field__value">{effectiveMax} {t('currency')}</span>
+            </label>
+            <input
+              id="catalog-price"
+              className="store-range"
+              type="range"
+              min={5}
+              max={maxPriceInData}
+              step={0.5}
+              value={effectiveMax}
+              onChange={e => setMaxPrice(Number(e.target.value))}
+            />
+            <div className="store-range__ends" aria-hidden="true">
+              <span>5 {t('currency')}</span><span>{maxPriceInData} {t('currency')}</span>
             </div>
           </div>
-          {activeFiltersCount > 0 && (
-            <div style={{ marginTop: 20, borderTop: '1px solid #f3f4f6', paddingTop: 16 }}>
-              <button onClick={resetFilters} style={{ padding: '8px 20px', borderRadius: 10, border: '2px solid #e5e7eb', background: 'white', color: '#6b7280', fontFamily: 'Cairo, sans-serif', fontWeight: 700, fontSize: 14, cursor: 'pointer' }}>
-                {t('resetFilters')}
-              </button>
-            </div>
-          )}
-        </div>
-      )}
 
-      {/* Products Grid */}
-      {filtered.length === 0 ? (
-        <div style={{ textAlign: 'center', padding: '60px 20px', color: '#6b7280' }}>
-          <div style={{ fontSize: 60, marginBottom: 16 }}>🔍</div>
-          <div style={{ fontWeight: 700, fontSize: 18, marginBottom: 8 }}>{t('noResultsTitle')}</div>
-          <div style={{ fontSize: 14 }}>{t('noResultsDesc')}</div>
+          <div className="store-field">
+            <span id="catalog-rating-label" className="store-field__label">{t('minRatingLabel')}</span>
+            <div className="chips" role="group" aria-labelledby="catalog-rating-label">
+              {[0, 3, 3.5, 4, 4.5].map(r => (
+                <button key={r} type="button" className="chip" aria-pressed={minRating === r} onClick={() => setMinRating(r)}>
+                  {r === 0 ? t('catAll') : <><Star size={16} aria-hidden="true" />{r}</>}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="store-field">
+            <label className="store-switch">
+              <input
+                type="checkbox"
+                role="switch"
+                checked={onlyInStock}
+                onChange={e => setOnlyInStock(e.target.checked)}
+              />
+              <span className="store-switch__track" aria-hidden="true" />
+              <span>{t('inStockOnly')}</span>
+            </label>
+          </div>
+        </div>
+        {activeFiltersCount > 0 && (
+          <div className="store-filters__foot">
+            <button type="button" className="btn btn--sm" onClick={resetFilters}>
+              <RotateCcw size={16} aria-hidden="true" />
+              {tr('إعادة ضبط الفلاتر', 'Reset filters', 'איפוס סינון')}
+            </button>
+          </div>
+        )}
+      </div>
+
+      {/* Products */}
+      {loading && products.length === 0 ? (
+        <div className="page-loader" role="status">
+          <div className="spinner" aria-hidden="true" />
+          <span className="visually-hidden">{tr('جارٍ التحميل', 'Loading', 'טוען')}</span>
+        </div>
+      ) : filtered.length === 0 ? (
+        <div className="store-empty">
+          <h2>{t('noResultsTitle')}</h2>
+          <p>{t('noResultsDesc')}.</p>
+          <Link to="/store" className="btn btn--primary" onClick={() => { resetFilters(); setSearch(''); }}>
+            {t('viewAllProducts')}
+          </Link>
         </div>
       ) : (
         <>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(230px, 1fr))', gap: 20 }}>
-            {paginated.map(product => <ProductCard key={product.id} product={product} />)}
+          <div className="grid-products">
+            {paginated.map((product, i) => <ProductCard key={product.id} product={product} index={i} />)}
           </div>
-          <Pagination currentPage={page} totalPages={totalPages} onPageChange={p => { setPage(p); window.scrollTo({ top: 0, behavior: 'smooth' }); }} />
+          <Pagination currentPage={page} totalPages={totalPages} onPageChange={goToPage} />
           {totalPages > 1 && (
-            <div style={{ textAlign: 'center', color: '#9ca3af', fontSize: 13, marginTop: 4 }}>
-              {tr('عرض', 'Showing', 'מציג')} {(page - 1) * PAGE_SIZE + 1}–{Math.min(page * PAGE_SIZE, filtered.length)} {t('ofLabel')} {filtered.length} {t('productsLabel')}
-            </div>
+            <p className="pager__summary">
+              {tr('عرض', 'Showing', 'מציג')} {(page - 1) * PAGE_SIZE + 1} {tr('إلى', 'to', 'עד')} {Math.min(page * PAGE_SIZE, filtered.length)} {t('ofLabel')} {filtered.length} {t('productsLabel')}
+            </p>
           )}
         </>
       )}
