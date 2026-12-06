@@ -16,7 +16,7 @@ export default function Logo({ size = 44, fit = 'contain', round = false, natura
 
   return (
     <img
-      src="/logo-nobg.png"
+      src="/logo-mark.webp"
       loading="eager"
       alt="Lulu Tokki"
       width={size}

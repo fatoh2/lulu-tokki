@@ -33,6 +33,7 @@ function Hero({ picks, loading, heroRef }) {
     <section className="hero is-entering" ref={heroRef} aria-labelledby="hero-title">
       <div className="container hero__grid">
         <div className="hero__copy">
+          <span className="hero__mark" style={{ '--i': 0 }} aria-hidden="true"><Logo size={176} /></span>
           <h1 id="hero-title" style={{ '--i': 0 }}>{t('heroTitle')}</h1>
           <p className="lead" style={{ '--i': 1 }}>{t('heroSubtitle')}</p>
           <div className="buybox__row" style={{ '--i': 2 }}>
@@ -58,7 +59,6 @@ function Hero({ picks, loading, heroRef }) {
           <div className="diecut buybox buybox__skeleton" aria-hidden="true" />
         ) : (
           <div className="diecut buybox" style={{ '--i': 2 }} aria-live="polite">
-            <span className="crest" aria-hidden="true"><Logo size={88} /></span>
             <div className="buybox__photo">
               {p.isFeatured && <span className="tag">{t('badgeFeatured')}</span>}
               <div className="diecut diecut--photo">

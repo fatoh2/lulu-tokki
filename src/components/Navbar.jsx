@@ -82,7 +82,7 @@ export default function Navbar() {
       <header className={`site-nav${hidden ? ' is-hidden' : ''}`}>
         <div className="container site-nav__bar">
           <Link to="/" className="wordmark">
-            <Logo size={52} />
+            <Logo size={64} />
             <span>Lulu Tokki</span>
           </Link>
 
@@ -149,7 +149,7 @@ export default function Navbar() {
               )}
             </div>
 
-            <div className="site-nav__mobile">
+            <div className="site-nav__searchtoggle">
               <button
                 type="button"
                 className="icon-btn"
